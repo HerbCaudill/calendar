@@ -131,7 +131,7 @@ export type Preview = Times & {
   key?: string
   /** Title to show. */
   title: string
-  /** Dot color. */
+  /** The dragged event's color, when moving or resizing an event. */
   color?: string
 }
 

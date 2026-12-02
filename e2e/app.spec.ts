@@ -129,6 +129,32 @@ test("shades the night and labels Barcelona's sunrise and sunset", async ({ page
   await expect(page.getByTitle("Sunset")).toHaveText(/^17:2\d$/)
 })
 
+test("fills timed events with their calendar color and keeps the title and time legible", async ({
+  page,
+}) => {
+  await open(page)
+
+  const designReview = page.getByRole("button", { name: "Calendar design review, 17:00–18:00" })
+  await expect(designReview).toHaveCSS("background-color", "rgb(37, 99, 235)")
+  await expect(designReview.getByText("Calendar design review")).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
+  )
+  await expect(designReview.getByText("17:00–18:00")).toHaveCSS("color", "rgb(255, 255, 255)")
+
+  await page.keyboard.press("d")
+  const wednesday = page.getByRole("group", { name: "Wednesday 2 December" })
+  const dentist = wednesday.getByRole("button", { name: "Dentist, 12:00–13:00" })
+  await expect(dentist).toBeInViewport()
+  await expect(dentist).toHaveCSS("background-color", "rgb(22, 163, 74)")
+  await expect(dentist.getByText("Dentist")).toHaveCSS("color", "rgb(0, 0, 0)")
+  await expect(dentist.getByText(/12:00–13:00/)).toHaveCSS("color", "rgb(0, 0, 0)")
+
+  const standup = wednesday.getByRole("button", { name: "Standup, 16:00–16:15" })
+  await expect(standup.getByText("Standup")).toHaveCSS("color", "rgb(255, 255, 255)")
+  await expect(standup.getByText("16:00")).toHaveCSS("color", "rgb(255, 255, 255)")
+})
+
 // One hour on the week grid.
 const HOUR = 44
 

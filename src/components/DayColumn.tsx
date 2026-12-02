@@ -74,7 +74,7 @@ export function DayColumn(
               top: top + 1,
               height: Math.max(18, y(item.end) - top - 2),
               left: LEFT + column * columnWidth,
-              width: columnWidth - 1,
+              width: columnWidth - 2,
             }}
           />
         )
@@ -89,15 +89,11 @@ export function DayColumn(
             height: Math.max(18, y(preview.end) - y(preview.start) - 2),
             left: LEFT,
             width: usable - 1,
+            ...(preview.color && eventColors(preview.color)),
           }}
         >
-          <div className="flex items-center gap-[5px]">
-            {preview.color && <Dot color={preview.color} />}
-            <span className="truncate text-[11.5px] leading-[14px] font-semibold">
-              {preview.title}
-            </span>
-          </div>
-          <div className="text-[10.5px] leading-[14px] text-stone-500">
+          <div className="truncate text-[11.5px] leading-[14px] font-semibold">{preview.title}</div>
+          <div className={cn("text-[10.5px] leading-[14px]", !preview.color && "text-stone-500")}>
             {formatTimeRange(preview.start, preview.end)}
           </div>
         </div>
@@ -117,7 +113,7 @@ export function DayColumn(
   )
 }
 
-/** A timed event as a white card with its calendar's dot, or a hatched busy block. */
+/** A timed event in its calendar's color, or a hatched busy block. */
 function EventBlock({
   event,
   selected,
@@ -133,7 +129,7 @@ function EventBlock({
   onSelect: () => void
   onPointerDown: (event: PointerEvent, mode: "move" | "resize") => void
 }) {
-  const short = (style.height as number) < 30
+  const short = (style.height as number) < 35
   const time = formatTimeRange(event.start, event.end)
   const label = event.busy ? `${event.title} busy, ${time}` : `${event.title}, ${time}`
   const interactive = !event.busy
@@ -155,25 +151,25 @@ function EventBlock({
         "absolute overflow-hidden rounded-[5px] border focus-visible:outline-2 focus-visible:outline-stone-400",
         event.busy
           ? "border-stone-200 bg-[repeating-linear-gradient(135deg,var(--color-stone-100)_0_4px,white_4px_8px)] text-stone-500"
-          : "cursor-default border-stone-200 bg-white shadow-[0_1px_2px_rgb(28_25_23/0.05)]",
+          : "cursor-default border-transparent shadow-[0_1px_2px_rgb(28_25_23/0.05)]",
         selected && "border-stone-500 ring-1 ring-stone-500",
         dragging && "opacity-40",
         short ? "flex items-center gap-[5px] px-1.5" : "px-[7px] py-1",
       )}
-      style={style}
+      style={event.busy ? style : { ...style, ...eventColors(event.color) }}
     >
       {short ? (
         <>
-          <Dot color={event.color} />
+          {event.busy && <Dot color={event.color} />}
           <span className={cn("truncate text-[10.5px] font-semibold", event.busy && "font-medium")}>
             {event.title}
           </span>
-          <span className="flex-none text-[10px] text-stone-500">{formatTime(event.start)}</span>
+          <span className="flex-none text-[10px]">{formatTime(event.start)}</span>
         </>
       ) : (
         <>
           <div className="flex items-center gap-[5px]">
-            <Dot color={event.color} />
+            {event.busy && <Dot color={event.color} />}
             <span
               className={cn(
                 "truncate text-[11.5px] leading-[14px] font-semibold",
@@ -183,7 +179,7 @@ function EventBlock({
               {event.busy ? `${event.title} · busy` : event.title}
             </span>
           </div>
-          <div className="mt-px truncate text-[10.5px] leading-[14px] text-stone-500">
+          <div className="mt-px truncate text-[10.5px] leading-[14px]">
             {time}
             {event.event?.location && ` · ${event.event.location}`}
           </div>
@@ -200,6 +196,20 @@ function EventBlock({
   )
 }
 
+/** Keep the calendar's fill and choose the text color with the higher contrast ratio. */
+function eventColors(
+  /** Calendar or group color in hex. */
+  color: string,
+): CSSProperties {
+  const hex = color.length === 4 ? color.replace(/[\da-f]/gi, "$&$&") : color
+  const [red, green, blue] = [1, 3, 5].map(offset => {
+    const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  return { backgroundColor: color, color: luminance > TEXT_COLOR_CROSSOVER ? "#000" : "#fff" }
+}
+
 /** Shade the hours before sunrise and after sunset, fading over an hour at each. */
 const nightShading = ({ sunrise, sunset }: Sun, hourPx: number) => {
   const night = "var(--color-stone-100)"
@@ -211,6 +221,9 @@ const nightShading = ({ sunrise, sunset }: Sun, hourPx: number) => {
 const LEFT = 4
 /** Gap at the column's right edge, before any busy stripes. */
 const RIGHT = 6
+
+/** Relative luminance where white and black text have equal contrast. */
+const TEXT_COLOR_CROSSOVER = Math.sqrt(0.05 * 1.05) - 0.05
 
 /** Sunrise and sunset in hours after midnight. */
 type Sun = { sunrise: number; sunset: number }

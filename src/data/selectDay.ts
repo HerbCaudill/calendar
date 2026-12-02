@@ -133,7 +133,7 @@ export type ShownEvent = {
   allDay: boolean
   /** Whether this is a free/busy block rather than a readable event. */
   busy: boolean
-  /** Dot color. */
+  /** The color of the calendar or group that shows the event. */
   color: string
   /** Name of the calendar or group that shows it. */
   source: string
