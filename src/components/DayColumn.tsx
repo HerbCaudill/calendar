@@ -8,7 +8,7 @@ import { Dot } from "./Dot"
 /** One day of the hourly grid: events, busy blocks, busy stripes and the now line. */
 export function DayColumn(
   /** Component props. */
-  { day, items, width, hourPx, nowHour }: Props,
+  { day, items, width, hourPx, sun, nowHour }: Props,
 ) {
   const placed = useMemo(() => layoutTimed(items.timed), [items.timed])
   const stripeSpace = items.stripes.length ? items.stripes.length * 5 + 4 : 0
@@ -23,7 +23,10 @@ export function DayColumn(
       style={{
         width,
         height: 24 * hourPx,
-        backgroundImage: `repeating-linear-gradient(to bottom, transparent 0 ${hourPx - 1}px, rgb(120 113 108 / 0.1) ${hourPx - 1}px ${hourPx}px)`,
+        backgroundImage: [
+          `repeating-linear-gradient(to bottom, transparent 0 ${hourPx - 1}px, rgb(120 113 108 / 0.1) ${hourPx - 1}px ${hourPx}px)`,
+          sun ? nightShading(sun, hourPx) : "none",
+        ].join(","),
       }}
     >
       {items.stripes.map((stripe, i) =>
@@ -123,10 +126,20 @@ function EventBlock({ event, style }: { event: ShownEvent; style: CSSProperties 
   )
 }
 
+/** Shade the hours before sunrise and after sunset, fading over an hour at each. */
+const nightShading = ({ sunrise, sunset }: Sun, hourPx: number) => {
+  const night = "var(--color-stone-100)"
+  const at = (hour: number) => `${hour * hourPx}px`
+  return `linear-gradient(to bottom, ${night} ${at(sunrise - 0.5)}, white ${at(sunrise + 0.5)}, white ${at(sunset - 0.5)}, ${night} ${at(sunset + 0.5)})`
+}
+
 /** Gap at the column's left edge. */
 const LEFT = 4
 /** Gap at the column's right edge, before any busy stripes. */
 const RIGHT = 6
+
+/** Sunrise and sunset in hours after midnight. */
+type Sun = { sunrise: number; sunset: number }
 
 type Props = {
   /** The day. */
@@ -137,6 +150,8 @@ type Props = {
   width: number
   /** Height of one hour. */
   hourPx: number
+  /** Sunrise and sunset in hours, or null in polar day or night. */
+  sun: Sun | null
   /** The current hour, on today's column only. */
   nowHour?: number
 }

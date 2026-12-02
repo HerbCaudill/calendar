@@ -1,29 +1,41 @@
 import { selectDay, type DayItems } from "@/data/selectDay"
+import { sunTimes } from "@/data/weather/sunTimes"
+import type { HourWeather, Position, Weather } from "@/data/weather/types"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
 import { addDays, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react"
+import { IconSunrise, IconSunset } from "@tabler/icons-react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { AllDayChip } from "./AllDayChip"
 import { DayColumn } from "./DayColumn"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
+import { WeatherStrip } from "./WeatherStrip"
 
 /** Days side by side on an hourly grid, scrolling endlessly sideways a day at a time. */
 export function WeekView(
   /** Component props. */
-  { daysPerView, store, data, settings, now, target, onFocusChange }: Props,
+  { daysPerView, store, data, settings, now, target, onFocusChange, weather, position }: Props,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const { width } = useElementSize(scrollRef)
   const columnWidth = width ? (width - GUTTER) / daysPerView : 0
+  const [leadingDay, setLeadingDay] = useState(target.day)
+  const reportFocus = useCallback(
+    (day: DayKey) => {
+      setLeadingDay(day)
+      onFocusChange(day)
+    },
+    [onFocusChange],
+  )
   const { start, units } = useEndlessScroll({
     scrollRef,
     axis: "x",
     unitPx: columnWidth,
     unitDays: 1,
     target,
-    onFocusChange,
+    onFocusChange: reportFocus,
   })
   const days = useMemo(
     () => Array.from({ length: units }, (_, i) => addDays(start, i)),
@@ -33,6 +45,7 @@ export function WeekView(
     () => days.map(day => selectDay(data, day, settings)),
     [days, data, settings],
   )
+  const suns = useMemo(() => days.map(day => sunTimes(day, position)), [days, position])
   const today = toDayKey(now)
 
   useEffect(() => void store.ensureDays(days[0], days.at(-1)!), [store, days])
@@ -44,6 +57,7 @@ export function WeekView(
 
   const allDayRows = Math.max(1, ...items.map(i => i.allDay.length + i.tasks.length))
   const allDayHeight = allDayRows * 19 + 8
+  const showWeather = settings.showWeather
 
   return (
     <div
@@ -64,11 +78,13 @@ export function WeekView(
               items={items[i]}
               width={columnWidth}
               allDayHeight={allDayHeight}
+              showWeather={showWeather}
+              weather={weather.get(day)}
             />
           ))}
         </div>
         <div className="flex">
-          <HourGutter />
+          <HourGutter sun={sunTimes(leadingDay, position)} />
           {days.map((day, i) => (
             <DayColumn
               key={day}
@@ -76,6 +92,7 @@ export function WeekView(
               items={items[i]}
               width={columnWidth}
               hourPx={HOUR_PX}
+              sun={suns[i]}
               nowHour={day === today ? hourOf(now, day) : undefined}
             />
           ))}
@@ -85,31 +102,41 @@ export function WeekView(
   )
 }
 
-/** A day's name and date, above its all-day events and snoozed tasks. */
+/** A day's weather, name and date, above its all-day events and snoozed tasks. */
 function DayHeader({
   day,
   isToday,
   items,
   width,
   allDayHeight,
+  showWeather,
+  weather,
 }: {
   day: DayKey
   isToday: boolean
   items: DayItems
   width: number
   allDayHeight: number
+  showWeather: boolean
+  weather?: HourWeather[]
 }) {
   return (
     <div
       data-day={day}
       aria-label={formatDay(day, "long")}
-      className="flex-none border-l border-stone-100"
+      className="relative flex-none border-l border-stone-100"
       style={{ width }}
     >
-      <div className="flex h-[50px] items-center gap-1.5 px-3">
+      {showWeather && weather?.length === 24 && <WeatherStrip hours={weather} width={width} />}
+      <div
+        className={cn(
+          "flex gap-1.5 px-3",
+          showWeather ? "h-[86px] items-end pb-3" : "h-[50px] items-center",
+        )}
+      >
         <span
           className={cn(
-            "text-xs",
+            "text-xs leading-6",
             isToday ? "font-semibold text-stone-900" : "font-medium text-stone-500",
           )}
         >
@@ -117,9 +144,9 @@ function DayHeader({
         </span>
         <span
           className={cn(
-            "text-[15px] font-semibold",
+            "text-[15px] leading-6 font-semibold",
             isToday
-              ? "inline-block h-6 min-w-6 rounded-full bg-stone-900 text-center leading-6 text-white"
+              ? "inline-block h-6 min-w-6 rounded-full bg-stone-900 text-center text-white"
               : "text-stone-900",
           )}
         >
@@ -138,25 +165,52 @@ function DayHeader({
   )
 }
 
-/** Hour labels down the left edge. */
-function HourGutter() {
+/** Hour labels down the left edge, with sunrise and sunset for the leading day. */
+function HourGutter({ sun }: { sun: { sunrise: number; sunset: number } | null }) {
+  const sunMarks = sun
+    ? [
+        { hour: sun.sunrise, Icon: IconSunrise, label: "Sunrise" },
+        { hour: sun.sunset, Icon: IconSunset, label: "Sunset" },
+      ]
+    : []
+  // Hide hour labels a sun label would overlap.
+  const hours = Array.from({ length: 23 }, (_, i) => i + 1).filter(hour =>
+    sunMarks.every(mark => Math.abs(mark.hour - hour) * HOUR_PX > 14),
+  )
   return (
     <div
       className="sticky left-0 z-10 flex-none bg-white"
       style={{ width: GUTTER, height: 24 * HOUR_PX }}
-      aria-hidden
     >
-      {Array.from({ length: 23 }, (_, i) => i + 1).map(hour => (
+      {hours.map(hour => (
         <span
           key={hour}
+          aria-hidden
           className="absolute right-2 text-[10.5px] leading-[14px] text-stone-400"
           style={{ top: hour * HOUR_PX - 7 }}
         >
           {hour}:00
         </span>
       ))}
+      {sunMarks.map(({ hour, Icon, label }) => (
+        <span
+          key={label}
+          title={label}
+          className="absolute right-2 flex items-center gap-0.5 text-[10px] leading-[14px] text-stone-500"
+          style={{ top: hour * HOUR_PX - 7 }}
+        >
+          <Icon size={11} aria-label={label} />
+          {formatHour(hour)}
+        </span>
+      ))}
     </div>
   )
+}
+
+/** Format fractional hours as `8:06`. */
+const formatHour = (hour: number) => {
+  const minutes = Math.round(hour * 60)
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`
 }
 
 /** Width of the hour labels. */
@@ -169,4 +223,8 @@ const FIRST_HOUR = 7
 type Props = ViewProps & {
   /** 7 for the week view, 1 for the day view. */
   daysPerView: number
+  /** Hourly weather by day. */
+  weather: Weather
+  /** Where Herb is, for sunrise and sunset. */
+  position: Position
 }

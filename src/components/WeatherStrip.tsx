@@ -1,0 +1,77 @@
+import { dayExtremes } from "@/data/weather/dayExtremes"
+import type { HourWeather } from "@/data/weather/types"
+import { conditionFill } from "@/lib/conditionFill"
+import { temperatureColor } from "@/lib/temperatureColor"
+
+/** A day's conditions and temperature as two 24-hour strips, with the high and low marked. */
+export function WeatherStrip(
+  /** Component props. */
+  { hours, width }: Props,
+) {
+  const x = (hour: number) => (hour / 24) * width
+  const { high, low } = dayExtremes(hours)
+  const stops = hours
+    .map((h, hour) => `${temperatureColor(h.temperature)} ${((hour + 0.5) / 24) * 100}%`)
+    .join(",")
+  return (
+    // The strips run one pixel left to cover the column border, so days join with no gap.
+    <div className="absolute top-0 -left-px h-10" style={{ width: width + 1 }}>
+      <div className="absolute top-1 h-1.5 w-full overflow-hidden">
+        {hours.map((h, hour) => (
+          <div
+            key={hour}
+            title={`${hour}:00 · ${describe(h)}`}
+            className="absolute inset-y-0"
+            style={{
+              left: x(hour),
+              width: width / 24 + 0.5,
+              background: conditionFill(h.condition, h.isDay),
+            }}
+          />
+        ))}
+      </div>
+      <div
+        className="absolute top-3.5 h-1.5 w-full"
+        style={{ background: `linear-gradient(90deg, ${stops})` }}
+      />
+      <Mark x={x(low.hour + 0.5)} temperature={low.temperature} label="Low" />
+      <Mark x={x(high.hour + 0.5)} temperature={high.temperature} label="High" />
+    </div>
+  )
+}
+
+/** A hairline and small label at the hour of the high or low. */
+function Mark({ x, temperature, label }: { x: number; temperature: number; label: string }) {
+  return (
+    <>
+      <div className="absolute top-3.5 h-[9px] w-px bg-stone-500" style={{ left: x - 0.5 }} />
+      <div
+        role="img"
+        aria-label={`${label} ${Math.round(temperature)}°`}
+        className="absolute top-[23px] w-7 text-center text-[9.5px] leading-3 text-stone-400"
+        style={{ left: x - 14 }}
+      >
+        {Math.round(temperature)}°
+      </div>
+    </>
+  )
+}
+
+const describe = (h: HourWeather) => {
+  const sky = {
+    clear: h.isDay ? "Clear" : "Clear night",
+    partly: "Partly cloudy",
+    cloudy: "Cloudy",
+    rain: "Rain",
+    snow: "Snow",
+  }[h.condition]
+  const wet = h.precipitation > 0 ? `, ${h.precipitation} mm` : ""
+  return `${sky}, ${Math.round(h.temperature)}°${wet}`
+}
+
+type Props = {
+  /** The day's 24 hours. */
+  hours: HourWeather[]
+  /** The day column's width. */
+  width: number
+}

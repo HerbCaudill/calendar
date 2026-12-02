@@ -12,6 +12,7 @@ import type { ScrollTarget } from "@/hooks/useEndlessScroll"
 import { useHotkeys } from "@/hooks/useHotkeys"
 import { useNow } from "@/hooks/useNow"
 import { useSettings, type View } from "@/hooks/useSettings"
+import { useWeather } from "@/hooks/useWeather"
 import { addDays, daysBetween, startOfWeek, toDayKey, type DayKey } from "@/lib/dates"
 import { useCallback, useState } from "react"
 
@@ -25,6 +26,7 @@ export function App(
   const data = useCalendarData(store)
   const { settings, update, setMode } = useSettings(defaultGroups)
   const { view } = settings
+  const { weather, position } = useWeather(settings.showWeather)
   const [focus, setFocus] = useState(today)
   const [target, setTarget] = useState<ScrollTarget>(() => ({
     day: alignTo(view, today),
@@ -65,6 +67,7 @@ export function App(
   })
 
   const viewProps = { store, data, settings, now, target, onFocusChange: setFocus }
+  const weekProps = { ...viewProps, weather, position }
   return (
     <div className="app-shell">
       <TopBar onShowShortcuts={() => setShortcutsOpen(true)} />
@@ -88,8 +91,8 @@ export function App(
             onViewChange={changeView}
           />
           <main className="relative min-h-0 flex-1 overflow-hidden">
-            {view === "week" && <WeekView key="week" daysPerView={7} {...viewProps} />}
-            {view === "day" && <WeekView key="day" daysPerView={1} {...viewProps} />}
+            {view === "week" && <WeekView key="week" daysPerView={7} {...weekProps} />}
+            {view === "day" && <WeekView key="day" daysPerView={1} {...weekProps} />}
             {view === "month" && <MonthView {...viewProps} />}
             {view === "agenda" && <AgendaView {...viewProps} />}
           </main>

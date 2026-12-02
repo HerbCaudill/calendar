@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
+import { openMeteoFixture } from "./fixtures/openMeteoFixture"
 
 const open = async (page: Page) => {
   await page.clock.install({ time: NOW })
+  await page.route("https://api.open-meteo.com/**", route =>
+    route.fulfill({ json: openMeteoFixture(), headers: { "access-control-allow-origin": "*" } }),
+  )
   await page.goto("/")
   await expect(page.getByLabel("Calendar design review, 17:00–18:00")).toBeVisible()
 }
@@ -89,4 +93,20 @@ test("opens the keyboard reference and returns focus when it closes", async ({ p
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
   await expect(button).toBeFocused()
+})
+
+test("marks each day's high and low on the weather strips", async ({ page }) => {
+  await open(page)
+  const wednesday = page.locator('[data-day="2026-12-02"]')
+  await expect(wednesday.getByRole("img", { name: "High 12°" })).toBeVisible()
+  await expect(wednesday.getByRole("img", { name: "Low 9°" })).toBeVisible()
+  await page.getByRole("switch", { name: "Weather" }).click()
+  await expect(wednesday.getByRole("img", { name: "High 12°" })).toHaveCount(0)
+})
+
+test("shades the night and labels Barcelona's sunrise and sunset", async ({ page }) => {
+  await open(page)
+  // The week opens on Monday 30 November: sunrise just before 8:00, sunset around 17:20.
+  await expect(page.getByTitle("Sunrise")).toHaveText(/^7:5\d$/)
+  await expect(page.getByTitle("Sunset")).toHaveText(/^17:2\d$/)
 })
