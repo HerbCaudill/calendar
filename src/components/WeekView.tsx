@@ -81,8 +81,11 @@ export function WeekView(
     [days, items, firstVisible, afterVisible],
   )
   const occupiedRows = layouts.flatMap(layout => layout.rowsByDay)
-  const allDayRows = Math.max(1, ...items.map((item, i) => occupiedRows[i] + item.tasks.length))
-  const allDayHeight = allDayRows * ALL_DAY_ROW_HEIGHT + 8
+  const allDayRows = Math.max(
+    0,
+    ...layouts[1].rowsByDay.map((rows, i) => rows + items[firstVisible + i].tasks.length),
+  )
+  const allDayHeight = allDayRows ? allDayRows * ALL_DAY_ROW_HEIGHT + 2 * RAIL_PADDING : 0
   const showWeather = settings.showWeather
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selected = useMemo(
@@ -129,10 +132,11 @@ export function WeekView(
               />
             ))}
             <div
-              className="pointer-events-none absolute right-0 bottom-0 grid content-start overflow-hidden pt-1"
+              className="pointer-events-none absolute right-0 bottom-0 grid content-start overflow-hidden"
               style={{
                 left: GUTTER,
                 height: allDayHeight,
+                paddingTop: allDayRows ? RAIL_PADDING : 0,
                 gridTemplateColumns: `repeat(${days.length}, ${columnWidth}px)`,
                 gridAutoRows: ALL_DAY_ROW_HEIGHT,
               }}
@@ -253,7 +257,10 @@ function DayHeader({
       </div>
       <div
         className="flex flex-col gap-px overflow-hidden px-1.5 [&>*]:shrink-0"
-        style={{ height: allDayHeight, paddingTop: 4 + occupiedRows * ALL_DAY_ROW_HEIGHT }}
+        style={{
+          height: allDayHeight,
+          paddingTop: Math.min(allDayHeight, RAIL_PADDING + occupiedRows * ALL_DAY_ROW_HEIGHT),
+        }}
       >
         {items.tasks.map(task => (
           <TaskItem key={task.id} task={task} />
@@ -317,6 +324,8 @@ const GUTTER = 50
 const HOUR_PX = 44
 /** The hour at the top when the view opens. */
 const FIRST_HOUR = 7
+/** Space above and below the rows in a nonempty all-day rail. */
+const RAIL_PADDING = 4
 
 type Props = ViewProps & {
   /** 7 for the week view, 1 for the day view. */

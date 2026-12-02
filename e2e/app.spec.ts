@@ -99,6 +99,57 @@ test("spans all-day events across columns and opens their details in week and mo
   await expect(page.getByRole("article", { name: "Family visit" })).toBeVisible()
 })
 
+test("fits the all-day rail to the visible week or day", async ({ page }) => {
+  await open(page)
+  await page.getByRole("switch", { name: "Snoozed tasks" }).click()
+  await createAllDayEvent(page, {
+    title: "School concert",
+    from: "2026-12-02",
+    through: "2026-12-02",
+  })
+  for (const title of [
+    "Board offsite",
+    "School break",
+    "Family dinner",
+    "Holiday travel",
+    "Out of office",
+  ])
+    await createAllDayEvent(page, { title, from: "2026-12-09", through: "2026-12-09" })
+
+  const grid = page.getByTestId("week-scroller")
+  const dayHeader = "Wednesday 2 December"
+  const heavyHeader = "Wednesday 9 December"
+  const header = (name: string) =>
+    grid.locator("[data-day]").and(grid.getByLabel(name, { exact: true }))
+  const concert = grid.getByRole("button", { name: "School concert" })
+  const lastEvent = grid.getByRole("button", { name: "Out of office" })
+  const height = async (name: string) => (await header(name).boundingBox())!.height
+  const gapBelow = async (name: string, event: Locator) => {
+    const headerBox = (await header(name).boundingBox())!
+    const eventBox = (await event.boundingBox())!
+    return headerBox.y + headerBox.height - eventBox.y - eventBox.height
+  }
+  await expect(concert).toBeInViewport()
+  await expect.poll(() => gapBelow(dayHeader, concert)).toBeLessThan(9)
+  const quietHeight = await height(dayHeader)
+
+  await page.keyboard.press("n")
+  await expect(lastEvent).toBeInViewport()
+  expect(await height(heavyHeader)).toBeGreaterThan(quietHeight)
+  expect(await gapBelow(heavyHeader, lastEvent)).toBeLessThan(9)
+
+  await page.keyboard.press("p")
+  await expect(concert).toBeInViewport()
+  expect(await height(dayHeader)).toBe(quietHeight)
+
+  await page.keyboard.press("d")
+  await expect(concert).toBeInViewport()
+  expect(await height(dayHeader)).toBe(quietHeight)
+  await page.keyboard.press("n")
+  await expect(header("Thursday 3 December")).toBeInViewport()
+  expect(await height("Thursday 3 December")).toBeLessThan(quietHeight)
+})
+
 test("keeps the top bar still while the week scrolls", async ({ page }) => {
   await open(page)
   const header = page.getByRole("banner")
