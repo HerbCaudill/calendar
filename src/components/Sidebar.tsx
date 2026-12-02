@@ -5,7 +5,7 @@ import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconCircle, IconCloud, IconPencil, IconPlus } from "@tabler/icons-react"
-import { useState, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { GroupDialog } from "./GroupDialog"
 import { MiniMonth } from "./MiniMonth"
 import { ModeSwitch } from "./ModeSwitch"
@@ -25,8 +25,8 @@ export function Sidebar(
     onSettingsChange,
   }: Props,
 ) {
-  const calendars = data.calendars.filter(c => c.kind === "mine")
   const people = data.calendars.filter(c => c.kind === "person")
+  const calendars = [...data.calendars.filter(c => c.kind === "mine"), ...people]
   // The group being edited, or "new" while creating one.
   const [editing, setEditing] = useState<Group | "new" | null>(null)
   const saveGroup = (group: Group) => {
@@ -64,20 +64,6 @@ export function Sidebar(
           />
         ))}
       </Section>
-
-      {people.length > 0 && (
-        <Section title="People">
-          {people.map(person => (
-            <SourceRow
-              key={person.id}
-              name={person.name}
-              color={person.color}
-              mode={modeOf(person)}
-              onModeChange={mode => onModeChange(person.id, mode)}
-            />
-          ))}
-        </Section>
-      )}
 
       <Section title="Groups">
         {settings.groups.map(group => (
@@ -132,9 +118,12 @@ export function Sidebar(
 
 /** A titled sidebar section. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId()
   return (
-    <section className="mt-6 px-[18px]">
-      <h2 className="mb-1 text-xs font-semibold text-stone-500">{title}</h2>
+    <section aria-labelledby={headingId} className="mt-6 px-[18px]">
+      <h2 id={headingId} className="mb-1 text-xs font-semibold text-stone-500">
+        {title}
+      </h2>
       {children}
     </section>
   )
