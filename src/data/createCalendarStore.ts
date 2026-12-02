@@ -1,5 +1,6 @@
 import { addDays, atHour, daysBetween, startOfWeek, toDayKey, type DayKey } from "@/lib/dates"
 import type { CalendarData } from "./CalendarData"
+import { rankGuestHistory } from "./rankGuestHistory"
 import type {
   CalendarEvent,
   CalendarSource,
@@ -105,6 +106,20 @@ export function createCalendarStore(
   return {
     /** Get the current data; a new object after every change. */
     getSnapshot: () => data,
+
+    /** Frequent guests from local events, including any Google events outside the loaded views. */
+    async frequentGuests() {
+      const history = await source.listGuestHistory?.().catch(() => undefined)
+      if (history) return rankGuestHistory(history)
+      const calendars = new Set(data.calendars.filter(c => c.kind === "mine").map(c => c.id))
+      const visibleHistory = [...data.eventsByDay.values()]
+        .flat()
+        .filter(event => calendars.has(event.calendarId))
+      return rankGuestHistory(visibleHistory)
+    },
+
+    /** Query the address book of the active calendar source. */
+    searchContacts: source.searchContacts,
 
     /** Whether this store shows snoozed tasks at all. */
     hasTasks: Boolean(taskSource),

@@ -101,6 +101,20 @@ describe("createGoogleSource", () => {
     expect(await second.source.listEvents(DEC_2)).toHaveLength(2)
   })
 
+  it("uses the full local event cache for guest history without asking Google again", async () => {
+    const cache = new Map<string, unknown>()
+    const { source } = setup(cache)
+    await source.listCalendars()
+    await source.listEvents(DEC_2)
+
+    const offline = setup(cache)
+    offline.server.offline = true
+    await offline.source.listCalendars()
+    const history = await offline.source.listGuestHistory!()
+    expect(history.map(event => event.title)).toEqual(["Review", "Old review"])
+    expect(offline.api.get).not.toHaveBeenCalled()
+  })
+
   it("lists cached calendars without waiting for Google", async () => {
     const cache = new Map<string, unknown>()
     await setup(cache).source.listCalendars()

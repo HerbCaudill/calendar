@@ -24,6 +24,8 @@ export type GoogleCalendarListEntry = {
 export type GoogleEvent = {
   /** Event ID, shared by everyone's copy of the event. */
   id: string
+  /** Calendar-independent ID shared by all occurrences of a series. */
+  iCalUID?: string
   /** Deleted events come back from incremental sync as cancelled. */
   status?: "confirmed" | "tentative" | "cancelled"
   /** Title. */
@@ -43,18 +45,7 @@ export type GoogleEvent = {
   /** Conference details from Zoom and other add-ons. */
   conferenceData?: { entryPoints?: { entryPointType: string; uri: string }[] }
   /** Guests. */
-  attendees?: {
-    /** Guest's email. */
-    email?: string
-    /** Guest's name. */
-    displayName?: string
-    /** RSVP state. */
-    responseStatus?: "needsAction" | "declined" | "tentative" | "accepted"
-    /** Whether this guest organized the event. */
-    organizer?: boolean
-    /** Whether this guest is the calendar's owner. */
-    self?: boolean
-  }[]
+  attendees?: GoogleAttendee[]
   /** `transparent` events don't block time. */
   transparency?: "opaque" | "transparent"
   /** The series this occurrence belongs to. */
@@ -63,6 +54,20 @@ export type GoogleEvent = {
   originalStartTime?: GoogleTime
   /** RRULE, EXDATE and similar lines, on a series. */
   recurrence?: string[]
+}
+
+/** One guest on a Google event. */
+export type GoogleAttendee = {
+  /** Guest's email. */
+  email?: string
+  /** Guest's name. */
+  displayName?: string
+  /** RSVP state. */
+  responseStatus?: "needsAction" | "declined" | "tentative" | "accepted"
+  /** Whether this guest organized the event. */
+  organizer?: boolean
+  /** Whether this guest is the calendar's owner. */
+  self?: boolean
 }
 
 /** A start or end time. */

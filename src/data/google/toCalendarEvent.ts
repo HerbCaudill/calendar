@@ -13,6 +13,7 @@ export function toCalendarEvent(
   const allDay = Boolean(event.start.date)
   return {
     id: event.id,
+    ...(event.iCalUID && { iCalUID: event.iCalUID }),
     calendarId,
     title: event.summary?.trim() || "(No title)",
     start: toDate(event.start),

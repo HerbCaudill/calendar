@@ -443,3 +443,49 @@ test("re-snoozes a task by dragging it to another day", async ({ page }) => {
     page.locator('[data-day="2026-12-02"]').getByRole("link", { name: "Renew car insurance" }),
   ).toHaveCount(0)
 })
+
+test("adds a suggested guest and a new address, then reopens the saved guest list", async ({
+  page,
+}) => {
+  await open(page)
+  const review = page.getByRole("button", { name: "Calendar design review, 17:00–18:00" })
+  await review.click()
+  await page.keyboard.press("e")
+  const dialog = page.getByRole("dialog", { name: "Edit event" })
+  const guests = dialog.getByRole("list", { name: "Guests and RSVP status" })
+  await expect(guests.getByRole("listitem").filter({ hasText: "Brent Keller" })).toContainText(
+    "Maybe",
+  )
+  await dialog.getByRole("button", { name: "Remove Brent Keller" }).click()
+  const input = dialog.getByRole("combobox", { name: "Add guests" })
+  await input.fill("Morgan")
+  await expect(dialog.getByRole("option", { name: /Morgan Rivera/ })).toBeVisible()
+  await input.press("ArrowDown")
+  await input.press("Enter")
+  await expect(guests.getByRole("listitem").filter({ hasText: "Morgan Rivera" })).toContainText(
+    "Waiting",
+  )
+  await input.fill("outside@example.net")
+  await input.press("Enter")
+  await input.fill("Shane")
+  await input.press("Escape")
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole("button", { name: "Save" }).click()
+  await review.click()
+  await page.keyboard.press("e")
+  await expect(guests.getByText("Morgan Rivera")).toBeVisible()
+  await expect(guests.getByText("outside@example.net")).toBeVisible()
+  await expect(guests.getByText("Brent Keller")).toHaveCount(0)
+})
+
+test("ranks frequent guests above matching address book contacts", async ({ page }) => {
+  await open(page)
+  await page.keyboard.press("c")
+  const dialog = page.getByRole("dialog", { name: "New event" })
+  await dialog.getByRole("combobox", { name: "Add guests" }).fill("Leslie")
+  const matches = dialog.getByRole("option")
+  await expect(matches).toHaveText([
+    /Leslie Sage.*leslie.sage@example.com/,
+    /Leslie Adams.*leslie.adams@example.com/,
+  ])
+})

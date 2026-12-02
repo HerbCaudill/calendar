@@ -125,6 +125,15 @@ export function createGoogleSource(
       )
     },
 
+    async listGuestHistory() {
+      const cached = await Promise.all(
+        eventCalendars()
+          .filter(calendar => calendar.kind === "mine")
+          .map(calendar => cache.get<SyncedCalendar>(eventsKey(calendar.id))),
+      )
+      return cached.flatMap(calendar => (calendar ? [...calendar.events.values()] : []))
+    },
+
     async listBusy(calendarIds, { start, end }) {
       const response = await api.post<GoogleFreeBusy>("/freeBusy", {
         timeMin: start.toISOString(),

@@ -1,8 +1,10 @@
 import { addDays, atHour, daysBetween, fromDayKey, toDayKey, type DayKey } from "@/lib/dates"
+import { contactMatches } from "../contactMatches"
 import type {
   Attendee,
   CalendarEvent,
   CalendarSource,
+  Contact,
   Interval,
   RecurrenceScope,
   TaskSource,
@@ -46,6 +48,9 @@ export function createFixtureSource(): CalendarSource & TaskSource {
 
   return {
     listCalendars: async () => fixtureData.calendars,
+    searchContacts: async query => ({
+      contacts: query ? FIXTURE_CONTACTS.filter(contact => contactMatches(contact, query)) : [],
+    }),
     listEvents: async range => [
       ...daysIn(range).flatMap(editedEventsOn),
       ...[...created.values()].filter(e => e.start < range.end && e.end > range.start),
@@ -218,11 +223,21 @@ const toAttendees = (
   invitedBy
     ? { name: "Herb Caudill", response: "needsAction", self: true }
     : { name: "Herb Caudill", response: "accepted", organizer: true, self: true },
-  ...names.map(name =>
-    name.endsWith("?")
-      ? { name: name.slice(0, -1), response: "tentative" as const }
-      : { name, response: "accepted" as const, ...(name === invitedBy && { organizer: true }) },
-  ),
+  ...names.map(value => {
+    const name = value.replace(/\?$/, "")
+    return {
+      name,
+      email: `${name.toLowerCase().replaceAll(" ", ".")}@example.com`,
+      response: value.endsWith("?") ? ("tentative" as const) : ("accepted" as const),
+      ...(name === invitedBy && { organizer: true }),
+    }
+  }),
+]
+
+/** Contacts outside the fictional calendar's event history. */
+const FIXTURE_CONTACTS: Contact[] = [
+  { name: "Leslie Adams", email: "leslie.adams@example.com" },
+  { name: "Morgan Rivera", email: "morgan.rivera@example.com" },
 ]
 
 /** Start and end hours. */

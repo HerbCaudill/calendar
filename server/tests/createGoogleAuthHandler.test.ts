@@ -1,3 +1,4 @@
+import { Readable } from "node:stream"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createGoogleAuthHandler } from "../createGoogleAuthHandler.js"
 import { seal } from "../seal.js"
@@ -49,24 +50,67 @@ describe("createGoogleAuthHandler", () => {
     )
     expect(status).toBe(400)
   })
+
+  it("requests read-only consent for both kinds of contacts", async () => {
+    const login = await call("/api/google/login")
+    const scopes = new URL(login.headers.location as string).searchParams.get("scope")?.split(" ")
+    expect(scopes).toEqual([
+      "https://www.googleapis.com/auth/calendar",
+      "https://www.googleapis.com/auth/contacts.readonly",
+      "https://www.googleapis.com/auth/contacts.other.readonly",
+    ])
+  })
+
+  it("searches saved and other contacts with the Google session cookie", async () => {
+    const fetch = vi.fn(async (input: string | URL, init: RequestInit) => {
+      const url = new URL(input)
+      if (url.hostname === "oauth2.googleapis.com")
+        return Response.json({ access_token: "a1", expires_in: 3600 })
+      expect(init.headers).toEqual({ Authorization: "Bearer a1" })
+      expect(url.searchParams.get("query")).toBe("Alex")
+      expect(url.searchParams.get("readMask")).toBe("names,emailAddresses")
+      const name = url.pathname.endsWith("people:searchContacts") ? "Alex Saved" : "Alex Other"
+      const email = name.replace(" ", ".").toLowerCase() + "@example.com"
+      return Response.json({
+        results: [
+          { person: { names: [{ displayName: name }], emailAddresses: [{ value: email }] } },
+        ],
+      })
+    })
+    vi.stubGlobal("fetch", fetch)
+    const cookie = `calendar_google=${seal({ refreshToken: "r1" }, SECRET)}`
+    const { status, body, headers } = await call("/api/google/contacts", cookie, "Alex")
+    expect(status).toBe(200)
+    expect(headers["cache-control"]).toContain("no-store")
+    expect(body.contacts).toEqual([
+      { name: "Alex Saved", email: "alex.saved@example.com" },
+      { name: "Alex Other", email: "alex.other@example.com" },
+    ])
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it("requires a session before searching contacts", async () => {
+    const { status } = await call("/api/google/contacts", undefined, "Alex")
+    expect(status).toBe(401)
+  })
 })
 
 /** Call the handler like an HTTPS request to the deployed site. */
-const call = async (url: string, cookie?: string) => {
+const call = async (url: string, cookie?: string, query?: string) => {
   const handler = createGoogleAuthHandler({
     clientId: "id",
     clientSecret: "secret",
     sessionSecret: SECRET,
   })
-  const req = {
+  const req = Object.assign(Readable.from(query === undefined ? [] : [JSON.stringify({ query })]), {
     url,
-    method: "GET",
+    method: query === undefined ? "GET" : "POST",
     headers: {
       host: "calendar.example.com",
       "x-forwarded-proto": "https",
       ...(cookie && { cookie }),
     },
-  }
+  })
   const headers: Record<string, unknown> = {}
   let status = 200
   let text = ""

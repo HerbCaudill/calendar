@@ -1,14 +1,16 @@
 import { createHash, randomBytes } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { openSealed } from "./openSealed.js"
+import { readBody } from "./readBody.js"
 import { seal } from "./seal.js"
+import { searchPeople } from "./searchPeople.js"
 import { sendJson } from "./sendJson.js"
 
 /**
  * Sign in to Google with the authorization-code flow, so the page gets fresh access tokens
  * without popups. The refresh token lives in an encrypted, HTTP-only cookie, which works the same
  * under pnpm dev and in Vercel functions with no disk or shared memory. Routes:
- * /api/google/login, /api/google/callback, /api/google/token and /api/google/logout.
+ * /api/google/login, /api/google/callback, /api/google/token, /api/google/contacts and /api/google/logout.
  */
 export function createGoogleAuthHandler(
   /** OAuth client and the secret that seals cookies. */
@@ -43,7 +45,7 @@ export function createGoogleAuthHandler(
         client_id: clientId,
         redirect_uri: redirectUri,
         response_type: "code",
-        scope: "https://www.googleapis.com/auth/calendar",
+        scope: SCOPES.join(" "),
         // Offline access with forced consent is what makes Google return a refresh token.
         access_type: "offline",
         prompt: "consent",
@@ -75,26 +77,35 @@ export function createGoogleAuthHandler(
       return
     }
 
-    if (url.pathname === "/api/google/token") {
+    const contacts = url.pathname === "/api/google/contacts" && req.method === "POST"
+    if (url.pathname === "/api/google/token" || contacts) {
+      res.setHeader("Cache-Control", "private, no-store")
       const sealed = cookies[TOKEN_COOKIE]
       const refreshToken =
         sealed && openSealed<{ refreshToken: string }>(sealed, sessionSecret)?.refreshToken
       if (!refreshToken) return sendJson(res, 401, { error: "Not signed in" })
-      const cached = accessTokens.get(hash(refreshToken))
-      if (cached && cached.expiresAt > Date.now() + 60_000) return sendJson(res, 200, cached)
-      const { ok, body } = await requestToken({
-        refresh_token: refreshToken,
-        grant_type: "refresh_token",
-      })
-      if (!ok) {
-        // A revoked or expired grant means signing in again.
-        if (body.error === "invalid_grant")
-          res.setHeader("Set-Cookie", [cookie(TOKEN_COOKIE, "", 0)])
-        return sendJson(res, 401, {
-          error: body.error_description ?? body.error ?? "Couldn't refresh",
+
+      let access = accessTokens.get(hash(refreshToken))
+      if (!access || access.expiresAt <= Date.now() + 60_000) {
+        const { ok, body } = await requestToken({
+          refresh_token: refreshToken,
+          grant_type: "refresh_token",
         })
+        if (!ok) {
+          // A revoked or expired grant means signing in again.
+          if (body.error === "invalid_grant")
+            res.setHeader("Set-Cookie", [cookie(TOKEN_COOKIE, "", 0)])
+          return sendJson(res, 401, {
+            error: body.error_description ?? body.error ?? "Couldn't refresh",
+          })
+        }
+        access = remember(refreshToken, body)
       }
-      return sendJson(res, 200, remember(refreshToken, body))
+
+      if (!contacts) return sendJson(res, 200, access)
+      const query = await readBody(req).then(parseContactQuery)
+      if (query === undefined) return sendJson(res, 400, { error: "Invalid contact search" })
+      return sendJson(res, 200, await searchPeople(access.token, query))
     }
 
     if (url.pathname === "/api/google/logout" && req.method === "POST") {
@@ -124,6 +135,25 @@ const parseCookies = (header = ""): Record<string, string> =>
   )
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex")
+
+/** Read the guest search term without putting names or email addresses into request URLs. */
+function parseContactQuery(
+  /** The JSON request body. */
+  body: string,
+) {
+  try {
+    const query: unknown = JSON.parse(body)?.query
+    return typeof query === "string" && query.length <= 320 ? query.trim() : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const SCOPES = [
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/contacts.readonly",
+  "https://www.googleapis.com/auth/contacts.other.readonly",
+]
 
 const TOKEN_COOKIE = "calendar_google"
 const STATE_COOKIE = "calendar_oauth_state"

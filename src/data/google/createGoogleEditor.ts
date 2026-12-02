@@ -1,7 +1,7 @@
 import { toDayKey } from "@/lib/dates"
-import type { CalendarEvent, EventDraft, RecurrenceScope, Reminder, Rsvp } from "../types"
+import type { Attendee, CalendarEvent, EventDraft, RecurrenceScope, Reminder, Rsvp } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
-import type { GoogleEvent, GoogleTime } from "./types"
+import type { GoogleAttendee, GoogleEvent, GoogleTime } from "./types"
 
 /**
  * Write to Google Calendar. Google has no "this and following" operation, so that scope ends
@@ -51,14 +51,21 @@ export function createGoogleEditor(
       /** What to create. */
       draft: EventDraft,
     ) {
-      return api.post<GoogleEvent>(path(draft.calendarId), {
+      const attendees = draft.attendees?.flatMap(guest =>
+        guest.email ? [newAttendee(guest.email, guest.name)] : [],
+      )
+      const body = {
         summary: draft.title,
         ...(draft.location && { location: draft.location }),
         ...(draft.description && { description: encodeDescription(draft.description) }),
         reminders: googleReminders(draft.reminders),
+        ...(attendees?.length && { attendees }),
         start: time(draft.start, draft.allDay),
         end: time(draft.end, draft.allDay),
-      })
+      }
+      return attendees?.length
+        ? api.post<GoogleEvent>(path(draft.calendarId), body, NOTIFY)
+        : api.post<GoogleEvent>(path(draft.calendarId), body)
     },
 
     /** Change an event, or part or all of its series. */
@@ -70,12 +77,16 @@ export function createGoogleEditor(
       /** Which occurrences. */
       scope: RecurrenceScope,
     ) {
-      if (!event.recurringEventId || scope === "this")
-        return void (await api.patch(
-          path(event.calendarId, event.id),
-          fields(changes, event.allDay),
-          NOTIFY,
-        ))
+      if (!event.recurringEventId || scope === "this") {
+        const eventPath = path(event.calendarId, event.id)
+        const body = fields(changes, event.allDay)
+        if (changes.attendees) {
+          const current = await api.get<GoogleEvent>(eventPath)
+          body.attendees = updateAttendees(current, event.attendees, changes.attendees)
+        }
+        await api.patch(eventPath, body, NOTIFY)
+        return
+      }
 
       if (scope === "all") {
         // Move the series by however far this occurrence moved.
@@ -91,6 +102,9 @@ export function createGoogleEditor(
           path(event.calendarId, series.id),
           {
             ...fields({ ...changes, start: undefined, end: undefined }, event.allDay),
+            ...(changes.attendees && {
+              attendees: updateAttendees(series, event.attendees, changes.attendees),
+            }),
             ...(moved && {
               start: time(seriesStart, event.allDay),
               end: time(new Date(seriesStart.getTime() + duration), event.allDay),
@@ -107,6 +121,9 @@ export function createGoogleEditor(
         path(event.calendarId),
         {
           ...pick(copied, COPIED_FIELDS),
+          ...(changes.attendees && {
+            attendees: updateAttendees(series, event.attendees, changes.attendees),
+          }),
           recurrence: recurrence.map(line =>
             line.startsWith("RRULE:") ? withoutLimit(line) : line,
           ),
@@ -155,6 +172,43 @@ const encodeDescription = (description: string) =>
 /** Keep inheritance distinct from an explicitly empty notification list. */
 const googleReminders = (overrides: Reminder[] | undefined) =>
   overrides === undefined ? { useDefault: true } : { useDefault: false, overrides }
+
+/** Apply only the guest changes made in the editor to the current Google resource. */
+function updateAttendees(
+  /** The latest Google event or series. */
+  current: GoogleEvent,
+  /** The occurrence's guest list when the editor opened. */
+  before: Attendee[] = [],
+  /** The guest list when the editor saved. */
+  after: Attendee[],
+): GoogleAttendee[] {
+  const original = new Set(before.map(guest => guest.email?.toLowerCase()))
+  const retained = new Set(after.map(guest => guest.email?.toLowerCase()))
+  const currentGuests = current.attendees ?? []
+  const currentAddresses = new Set(currentGuests.map(guest => guest.email?.toLowerCase()))
+  const additions = after.flatMap(({ email, name }) =>
+    email && !original.has(email.toLowerCase()) && !currentAddresses.has(email.toLowerCase())
+      ? [newAttendee(email, name)]
+      : [],
+  )
+  return [
+    ...currentGuests.filter(({ email, organizer, self }) => {
+      const address = email?.toLowerCase()
+      return organizer || self || !address || !original.has(address) || retained.has(address)
+    }),
+    ...additions,
+  ]
+}
+
+/** Add a guest without setting an RSVP on their behalf. */
+function newAttendee(
+  /** The guest's address. */
+  email: string,
+  /** The guest's display name, or their address if none was supplied. */
+  name: string,
+): GoogleAttendee {
+  return { email, ...(name.toLowerCase() !== email.toLowerCase() && { displayName: name }) }
+}
 
 /** Drop UNTIL and COUNT from an RRULE line. */
 const withoutLimit = (rule: string) =>

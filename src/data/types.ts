@@ -39,6 +39,8 @@ export type DisplayMode = "hidden" | "busy" | "detailed"
 export type CalendarEvent = {
   /** Event ID, shared across attendees' calendars. */
   id: string
+  /** Calendar-independent ID shared by all occurrences of a Google series. */
+  iCalUID?: string
   /** The calendar it was read from. */
   calendarId: string
   /** Title. */
@@ -81,6 +83,22 @@ export type Attendee = {
   self?: boolean
 }
 
+/** A person who can be invited by email. */
+export type Contact = {
+  /** Display name, when supplied. */
+  name?: string
+  /** Invitation address. */
+  email: string
+}
+
+/** Matches from an address book, with a message if either source is unavailable. */
+export type ContactSearchResult = {
+  /** Matching contacts. */
+  contacts: Contact[]
+  /** Why Google contact suggestions are incomplete or unavailable. */
+  notice?: string
+}
+
 /** A span of time. */
 export type Interval = {
   /** Start. */
@@ -107,6 +125,8 @@ export type EventDraft = {
   description?: string
   /** Event-specific notifications. Undefined means the calendar's defaults apply. */
   reminders?: Reminder[]
+  /** Guest list, with the original RSVP state for guests already invited. */
+  attendees?: Attendee[]
 }
 
 /** A notification before an event starts. */
@@ -148,6 +168,15 @@ export type CalendarSource = {
     /** The time span to read. */
     range: Interval,
   ): Promise<CalendarEvent[]>
+  /** Read events from existing local caches for guest suggestions without syncing. */
+  listGuestHistory?(): Promise<CalendarEvent[]>
+  /** Search the contact book, or prepare its search cache if the query is empty. */
+  searchContacts?(
+    /** Name or email to match. */
+    query: string,
+    /** Cancels a lookup once the field moves on. */
+    signal?: AbortSignal,
+  ): Promise<ContactSearchResult>
   /** List busy times of calendars that share only free/busy, keyed by calendar ID. */
   listBusy(
     /** Calendars to ask about. */

@@ -1,16 +1,18 @@
 import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
+import type { GuestLookup } from "@/hooks/useGuestSuggestions"
 import { addDays, atHour, toDayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { buttonStyles } from "./buttonStyles"
 import { eventFieldClass as field } from "./constants"
+import { GuestPanel } from "./GuestPanel"
 import { Modal } from "./Modal"
 import { fromReminderRows, ReminderFields, toReminderRows } from "./ReminderFields"
 
 /** Create or edit an event's details. */
 export function EventEditor(
   /** Component props. */
-  { event, initial, calendars, onSave, onClose }: Props,
+  { event, initial, calendars, store, onSave, onClose }: Props,
 ) {
   const start = event?.start ?? initial.start
   const end = event?.end ?? initial.end
@@ -29,6 +31,7 @@ export function EventEditor(
     reminders: initialReminders && toReminderRows(initialReminders),
     location: event?.location ?? "",
     description: event?.description ?? "",
+    attendees: event?.attendees ?? initial.attendees ?? [],
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm(previous => ({ ...previous, [key]: value }))
@@ -52,6 +55,7 @@ export function EventEditor(
       reminders: fromReminderRows(form.reminders),
       location: form.location.trim() || undefined,
       description: form.description.trim() ? form.description : undefined,
+      attendees: form.attendees,
     }
   }
 
@@ -61,7 +65,11 @@ export function EventEditor(
   }
 
   return (
-    <Modal title={event ? "Edit event" : "New event"} onClose={onClose} className="w-[420px]">
+    <Modal
+      title={event ? "Edit event" : "New event"}
+      onClose={onClose}
+      className="w-[680px] max-w-[calc(100%-1rem)]"
+    >
       <form onSubmit={submit} className="flex flex-col gap-3">
         <input
           autoFocus
@@ -71,102 +79,117 @@ export function EventEditor(
           onChange={e => set("title", e.target.value)}
           className={cn(field, "text-[15px] font-medium")}
         />
-        <Row label="Calendar">
-          <select
-            value={calendarId}
-            onChange={e => set("calendarId", e.target.value)}
-            disabled={Boolean(event) || calendars.length === 0}
-            className={field}
-          >
-            {calendars.map(calendar => (
-              <option key={calendar.id} value={calendar.id}>
-                {calendar.name}
-              </option>
-            ))}
-          </select>
-        </Row>
-        {calendars.length === 0 && (
-          <p className="text-xs text-stone-600">Show a writable calendar in the sidebar to save.</p>
-        )}
-        <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
-            checked={form.allDay}
-            onChange={e => set("allDay", e.target.checked)}
-            className="accent-stone-900"
-          />
-          All day
-        </label>
-        {form.allDay ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Row label="From">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-3">
+            <Row label="Calendar">
+              <select
+                value={calendarId}
+                onChange={e => set("calendarId", e.target.value)}
+                disabled={Boolean(event) || calendars.length === 0}
+                className={field}
+              >
+                {calendars.map(calendar => (
+                  <option key={calendar.id} value={calendar.id}>
+                    {calendar.name}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            {calendars.length === 0 && (
+              <p className="text-xs text-stone-600">
+                Show a writable calendar in the sidebar to save.
+              </p>
+            )}
+            <label className="flex items-center gap-2 text-[13px]">
               <input
-                type="date"
-                value={form.startDay}
-                onChange={e => set("startDay", e.target.value)}
+                type="checkbox"
+                checked={form.allDay}
+                onChange={e => set("allDay", e.target.checked)}
+                className="accent-stone-900"
+              />
+              All day
+            </label>
+            {form.allDay ? (
+              <div className="grid grid-cols-2 gap-2">
+                <Row label="From">
+                  <input
+                    type="date"
+                    value={form.startDay}
+                    onChange={e => set("startDay", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+                <Row label="To">
+                  <input
+                    type="date"
+                    value={form.endDay}
+                    onChange={e => set("endDay", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_auto_auto]">
+                <div className="max-sm:col-span-2">
+                  <Row label="Date">
+                    <input
+                      type="date"
+                      value={form.startDay}
+                      onChange={e => set("startDay", e.target.value)}
+                      className={field}
+                    />
+                  </Row>
+                </div>
+                <Row label="Start">
+                  <input
+                    type="time"
+                    step={300}
+                    value={form.startTime}
+                    onChange={e => set("startTime", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+                <Row label="End">
+                  <input
+                    type="time"
+                    step={300}
+                    value={form.endTime}
+                    onChange={e => set("endTime", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+              </div>
+            )}
+            <Row label="Location">
+              <input
+                value={form.location}
+                onChange={e => set("location", e.target.value)}
                 className={field}
               />
             </Row>
-            <Row label="To">
-              <input
-                type="date"
-                value={form.endDay}
-                onChange={e => set("endDay", e.target.value)}
-                className={field}
+            <ReminderFields
+              defaults={
+                calendars.find(calendar => calendar.id === calendarId)?.defaultReminders ?? []
+              }
+              overrides={form.reminders}
+              onChange={rows => set("reminders", rows)}
+            />
+            <Row label="Description">
+              <textarea
+                rows={3}
+                placeholder="Markdown supported"
+                value={form.description}
+                onChange={e => set("description", e.target.value)}
+                className={cn(field, "resize-y")}
               />
             </Row>
           </div>
-        ) : (
-          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-            <Row label="Date">
-              <input
-                type="date"
-                value={form.startDay}
-                onChange={e => set("startDay", e.target.value)}
-                className={field}
-              />
-            </Row>
-            <Row label="Start">
-              <input
-                type="time"
-                step={300}
-                value={form.startTime}
-                onChange={e => set("startTime", e.target.value)}
-                className={field}
-              />
-            </Row>
-            <Row label="End">
-              <input
-                type="time"
-                step={300}
-                value={form.endTime}
-                onChange={e => set("endTime", e.target.value)}
-                className={field}
-              />
-            </Row>
-          </div>
-        )}
-        <Row label="Location">
-          <input
-            value={form.location}
-            onChange={e => set("location", e.target.value)}
-            className={field}
+          <GuestPanel
+            attendees={form.attendees}
+            store={store}
+            onChange={attendees => set("attendees", attendees)}
           />
-        </Row>
-        <ReminderFields
-          defaults={calendars.find(calendar => calendar.id === calendarId)?.defaultReminders ?? []}
-          overrides={form.reminders}
-          onChange={rows => set("reminders", rows)}
-        />
-        <Row label="Description">
-          <textarea
-            rows={3}
-            placeholder="Markdown supported"
-            value={form.description}
-            onChange={e => set("description", e.target.value)}
-            className={cn(field, "resize-y")}
-          />
-        </Row>
+        </div>
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className={buttonStyles.quiet}>
             Cancel
@@ -207,6 +230,8 @@ type Props = {
   initial: Partial<EventDraft> & { start: Date; end: Date }
   /** Calendars Herb can write to. */
   calendars: Calendar[]
+  /** Guest history and contact search. */
+  store: GuestLookup
   /** Save the draft. */
   onSave: (draft: EventDraft) => void
   /** Close without saving. */

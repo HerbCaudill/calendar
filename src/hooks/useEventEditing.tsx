@@ -53,6 +53,7 @@ export function useEventEditing(
   const dialogs =
     dialog?.kind === "editor" ? (
       <EventEditor
+        store={store}
         event={dialog.event}
         initial={dialog.initial}
         calendars={
@@ -95,6 +96,10 @@ const changedFields = (event: CalendarEvent, draft: EventDraft): Partial<EventDr
   if (draft.location !== event.location) changes.location = draft.location
   if (draft.description !== event.description) changes.description = draft.description
   if (!sameReminders(draft.reminders, event.reminders)) changes.reminders = draft.reminders
+  const before = event.attendees ?? []
+  const after = draft.attendees ?? []
+  if (before.length !== after.length || before.some((guest, index) => guest !== after[index]))
+    changes.attendees = after
   // Moving one end of an event that repeats moves both, so send the pair together.
   if (changes.start || changes.end) Object.assign(changes, { start: draft.start, end: draft.end })
   return changes

@@ -73,6 +73,52 @@ describe("createGoogleEditor", () => {
     )
   })
 
+  it("sends an invitation when creating an event with a guest", async () => {
+    const { editor, api } = setup()
+    await editor.createEvent({
+      ...review,
+      attendees: [{ name: "New Guest", email: "guest@example.com", response: "needsAction" }],
+    })
+    expect(api.post).toHaveBeenCalledWith(
+      "/calendars/herb%40example.com/events",
+      expect.objectContaining({
+        attendees: [{ email: "guest@example.com", displayName: "New Guest" }],
+      }),
+      { sendUpdates: "all" },
+    )
+  })
+
+  it("adds and removes guests while retaining the latest RSVPs of other guests", async () => {
+    const { editor, api } = setup()
+    await editor.updateEvent(
+      {
+        ...review,
+        attendees: [
+          ...review.attendees!,
+          { name: "Shane", email: "shane@example.com", response: "accepted" },
+        ],
+      },
+      {
+        attendees: [
+          { ...review.attendees![0], response: "needsAction" },
+          { name: "New Guest", email: "guest@example.com", response: "needsAction" },
+        ],
+      },
+      "this",
+    )
+    expect(api.patch).toHaveBeenCalledWith(
+      "/calendars/herb%40example.com/events/review",
+      {
+        attendees: [
+          { email: "herb@example.com", self: true, responseStatus: "needsAction" },
+          { email: "leslie@example.com", responseStatus: "accepted" },
+          { email: "guest@example.com", displayName: "New Guest" },
+        ],
+      },
+      { sendUpdates: "all" },
+    )
+  })
+
   it("moves every occurrence by shifting the series", async () => {
     const { editor, api } = setup()
     await editor.updateEvent(standup, { start: at("15:00"), end: at("15:15") }, "all")
@@ -135,6 +181,7 @@ describe("createGoogleEditor", () => {
         attendees: [
           { email: "herb@example.com", self: true, responseStatus: "tentative" },
           { email: "leslie@example.com", responseStatus: "accepted" },
+          { email: "shane@example.com", responseStatus: "accepted" },
         ],
       },
       { sendUpdates: "all" },
@@ -161,6 +208,7 @@ const setup = () => {
           attendees: [
             { email: "herb@example.com", self: true, responseStatus: "needsAction" },
             { email: "leslie@example.com", responseStatus: "accepted" },
+            { email: "shane@example.com", responseStatus: "accepted" },
           ],
         },
   )
