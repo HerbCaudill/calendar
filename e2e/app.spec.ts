@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
+import { createAllDayEvent } from "./fixtures/createAllDayEvent"
 import { openMeteoFixture } from "./fixtures/openMeteoFixture"
 
 const open = async (page: Page) => {
@@ -59,6 +60,44 @@ const TODAY_WEEK = [
   "2026-12-04",
   "2026-12-05",
 ]
+
+test("spans all-day events across columns and opens their details in week and month", async ({
+  page,
+}) => {
+  await open(page)
+  await createAllDayEvent(page, { title: "Barcelona", from: "2026-11-27", through: "2026-12-01" })
+  await createAllDayEvent(page, {
+    title: "Family visit",
+    from: "2026-12-01",
+    through: "2026-12-08",
+  })
+
+  const week = page.getByTestId("week-scroller")
+  const barcelona = week.getByRole("button", { name: "Barcelona", exact: true })
+  const visit = week.getByRole("button", { name: "Family visit", exact: true })
+  await expect(barcelona).toHaveCount(1)
+  await expect(visit).toHaveCount(1)
+  const day = (await week.locator('[data-day="2026-12-01"]').first().boundingBox())!
+  const tripBox = (await barcelona.boundingBox())!
+  const visitBox = (await visit.boundingBox())!
+  expect(tripBox.width).toBeGreaterThan(day.width * 2.8)
+  expect(visitBox.width).toBeGreaterThan(day.width * 4.8)
+  expect(visitBox.y).toBeGreaterThanOrEqual(tripBox.y + tripBox.height)
+  await expect(barcelona).toHaveAccessibleDescription("Continues from earlier")
+  await expect(visit).toHaveAccessibleDescription("Continues later")
+  await visit.click()
+  await expect(page.getByRole("article", { name: "Family visit" })).toBeVisible()
+  await page.keyboard.press("Escape")
+
+  await page.keyboard.press("m")
+  const month = page.getByTestId("month-scroller")
+  const segments = month.getByRole("button", { name: "Family visit", exact: true })
+  await expect(segments).toHaveCount(2)
+  await expect(segments.first()).toHaveAccessibleDescription("Continues later")
+  await expect(segments.last()).toHaveAccessibleDescription("Continues from earlier")
+  await segments.last().click()
+  await expect(page.getByRole("article", { name: "Family visit" })).toBeVisible()
+})
 
 test("keeps the top bar still while the week scrolls", async ({ page }) => {
   await open(page)

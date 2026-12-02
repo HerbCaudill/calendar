@@ -1,23 +1,59 @@
 import type { ShownEvent } from "@/data/selectDay"
+import { cn } from "@/lib/utils"
+import type { CSSProperties } from "react"
 
 /** An all-day event as a tinted chip in its calendar's color. */
 export function AllDayChip(
   /** Component props. */
-  { event, onClick, onDoubleClick }: Props,
+  {
+    event,
+    continuesBefore,
+    continuesAfter,
+    className,
+    style,
+    onSelect,
+    onDoubleClick,
+    offscreen,
+  }: Props,
 ) {
+  const continuation = continuesBefore
+    ? continuesAfter
+      ? "Continues from earlier and continues later"
+      : "Continues from earlier"
+    : continuesAfter
+      ? "Continues later"
+      : undefined
   return (
     <button
       type="button"
       title={`${event.title} · ${event.source}`}
-      onClick={onClick}
+      aria-description={continuation}
+      aria-hidden={offscreen || undefined}
+      tabIndex={offscreen ? -1 : undefined}
+      onClick={onSelect}
       onDoubleClick={onDoubleClick}
-      className="truncate rounded px-1.5 text-left text-[11px] leading-[18px] font-medium focus-visible:outline-2 focus-visible:outline-stone-400"
+      className={cn(
+        "pointer-events-auto relative h-[18px] min-w-0 truncate rounded px-1.5 text-left text-[11px] leading-[18px] font-medium focus-visible:outline-2 focus-visible:-outline-offset-2",
+        continuesBefore && "rounded-l-none pl-[11px]",
+        continuesAfter && "rounded-r-none pr-[11px]",
+        className,
+      )}
       style={{
-        background: `color-mix(in srgb, ${event.color} 16%, white)`,
+        ...style,
         color: `color-mix(in srgb, ${event.color} 55%, black)`,
       }}
     >
-      {event.title}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 rounded-[inherit]"
+        style={{
+          background: `color-mix(in srgb, ${event.color} 16%, white)`,
+          clipPath: continuation
+            ? `polygon(${continuesBefore ? "6px 0, 0 50%, 6px 100%" : "0 0, 0 100%"}, ${continuesAfter ? "calc(100% - 6px) 100%, 100% 50%, calc(100% - 6px) 0" : "100% 100%, 100% 0"})`
+            : undefined,
+        }}
+      />
+      <span className="relative">{event.title}</span>
     </button>
   )
 }
@@ -25,8 +61,18 @@ export function AllDayChip(
 type Props = {
   /** The event. */
   event: ShownEvent
-  /** Show the event's details. */
-  onClick: () => void
+  /** The event starts before this bar. */
+  continuesBefore: boolean
+  /** The event ends after this bar. */
+  continuesAfter: boolean
+  /** Spacing within the day columns. */
+  className: string
+  /** Grid coordinates. */
+  style: CSSProperties
+  /** Open the event's details. */
+  onSelect: () => void
   /** Edit the event if writable. */
   onDoubleClick: () => void
+  /** Bars outside the leading viewport stay out of the tab order. */
+  offscreen?: boolean
 }

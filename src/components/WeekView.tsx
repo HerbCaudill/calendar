@@ -1,18 +1,20 @@
-import { selectDay, type DayItems, type ShownEvent } from "@/data/selectDay"
+import type { CalendarStore } from "@/data/createCalendarStore"
+import { layoutAllDay } from "@/data/layoutAllDay"
+import { selectDay, type DayItems } from "@/data/selectDay"
 import { sunTimes } from "@/data/weather/sunTimes"
 import type { HourWeather, Position, Weather } from "@/data/weather/types"
+import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
-import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useGridDrag } from "@/hooks/useGridDrag"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
-import type { CalendarStore } from "@/data/createCalendarStore"
 import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { AllDayChip } from "./AllDayChip"
+import { ALL_DAY_ROW_HEIGHT } from "./constants"
 import { DayColumn } from "./DayColumn"
 import { EventPopover } from "./EventPopover"
 import { TaskItem } from "./TaskItem"
@@ -61,12 +63,33 @@ export function WeekView(
     if (scrollRef.current) scrollRef.current.scrollTop = FIRST_HOUR * HOUR_PX - 10
   }, [])
 
-  const allDayRows = Math.max(1, ...items.map(i => i.allDay.length + i.tasks.length))
-  const allDayHeight = allDayRows * 19 + 8
+  const firstVisible = Math.max(
+    0,
+    Math.min(days.length - daysPerView, daysBetween(start, leadingDay)),
+  )
+  const afterVisible = firstVisible + daysPerView
+  const layouts = useMemo(
+    () =>
+      [
+        [0, firstVisible],
+        [firstVisible, afterVisible],
+        [afterVisible, days.length],
+      ].map(([from, to]) => ({
+        from,
+        ...layoutAllDay(days.slice(from, to), items.slice(from, to)),
+      })),
+    [days, items, firstVisible, afterVisible],
+  )
+  const occupiedRows = layouts.flatMap(layout => layout.rowsByDay)
+  const allDayRows = Math.max(1, ...items.map((item, i) => occupiedRows[i] + item.tasks.length))
+  const allDayHeight = allDayRows * ALL_DAY_ROW_HEIGHT + 8
   const showWeather = settings.showWeather
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selected = useMemo(
-    () => items.flatMap(i => [...i.allDay, ...i.timed]).find(e => e.key === selectedKey),
+    () =>
+      selectedKey
+        ? items.flatMap(i => [...i.allDay, ...i.timed]).find(e => e.key === selectedKey)
+        : undefined,
     [items, selectedKey],
   )
   const deselect = useCallback(() => setSelectedKey(null), [])
@@ -99,13 +122,40 @@ export function WeekView(
                 items={items[i]}
                 width={columnWidth}
                 allDayHeight={allDayHeight}
+                occupiedRows={occupiedRows[i]}
                 showWeather={showWeather}
                 weather={weather.get(day)}
                 store={store}
-                onSelect={setSelectedKey}
-                onDoubleClick={editOnDoubleClick}
               />
             ))}
+            <div
+              className="pointer-events-none absolute right-0 bottom-0 grid content-start overflow-hidden pt-1"
+              style={{
+                left: GUTTER,
+                height: allDayHeight,
+                gridTemplateColumns: `repeat(${days.length}, ${columnWidth}px)`,
+                gridAutoRows: ALL_DAY_ROW_HEIGHT,
+              }}
+            >
+              {layouts.map(({ from, bars }, section) =>
+                bars.map(({ event, start, end, row, continuesBefore, continuesAfter }) => (
+                  <AllDayChip
+                    key={`${section}:${event.key}:${start}`}
+                    event={event}
+                    continuesBefore={continuesBefore}
+                    continuesAfter={continuesAfter}
+                    className="mx-1.5"
+                    style={{
+                      gridColumn: `${from + start + 1} / ${from + end + 1}`,
+                      gridRow: row + 1,
+                    }}
+                    onSelect={() => setSelectedKey(event.key)}
+                    onDoubleClick={() => editOnDoubleClick(event)}
+                    offscreen={section !== 1}
+                  />
+                )),
+              )}
+            </div>
           </div>
           <div className="flex">
             <HourGutter sun={sunTimes(leadingDay, position)} />
@@ -144,29 +194,27 @@ export function WeekView(
   )
 }
 
-/** A day's weather, name and date, above its all-day events and snoozed tasks. */
+/** A day's weather, name, date and snoozed tasks. */
 function DayHeader({
   day,
   isToday,
   items,
   width,
   allDayHeight,
+  occupiedRows,
   showWeather,
   weather,
   store,
-  onSelect,
-  onDoubleClick,
 }: {
   day: DayKey
   isToday: boolean
   items: DayItems
   width: number
   allDayHeight: number
+  occupiedRows: number
   showWeather: boolean
   weather?: HourWeather[]
   store: CalendarStore
-  onSelect: (key: string) => void
-  onDoubleClick: (event: ShownEvent) => void
 }) {
   const drop = useTaskDrop(store, day)
   return (
@@ -203,15 +251,10 @@ function DayHeader({
           {Number(day.slice(8))}
         </span>
       </div>
-      <div className="flex flex-col gap-px px-1.5 pt-1" style={{ height: allDayHeight }}>
-        {items.allDay.map(event => (
-          <AllDayChip
-            key={event.key}
-            event={event}
-            onClick={() => onSelect(event.key)}
-            onDoubleClick={() => onDoubleClick(event)}
-          />
-        ))}
+      <div
+        className="flex flex-col gap-px overflow-hidden px-1.5 [&>*]:shrink-0"
+        style={{ height: allDayHeight, paddingTop: 4 + occupiedRows * ALL_DAY_ROW_HEIGHT }}
+      >
         {items.tasks.map(task => (
           <TaskItem key={task.id} task={task} />
         ))}
