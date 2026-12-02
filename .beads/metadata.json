@@ -1,7 +1,7 @@
 {
   "database": "dolt",
   "backend": "dolt",
-  "dolt_mode": "embedded",
+  "dolt_mode": "server",
   "dolt_database": "calendar",
   "project_id": "e37e7fb9-d0d1-48ed-ad99-c83ae48db488"
 }
