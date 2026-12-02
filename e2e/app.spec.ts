@@ -86,9 +86,11 @@ test("pages through weeks with the arrow keys and returns to today", async ({ pa
 test("uses N and P to page by the active view's period", async ({ page }) => {
   await open(page)
   await page.keyboard.press("n")
-  await expect(page.getByText("Week 50")).toBeVisible()
+  await page.keyboard.press("n")
+  await expect(page.getByText("Week 51")).toBeVisible()
   await page.keyboard.press("p")
-  await expect(page.getByText("Week 49")).toBeVisible()
+  await page.keyboard.press("p")
+  await expect.poll(() => visibleWeek(page.getByTestId("week-scroller"))).toEqual(TODAY_WEEK)
 
   await page.keyboard.press("d")
   await page.keyboard.press("n")

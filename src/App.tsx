@@ -46,7 +46,15 @@ export function App(
   const currentDay = todayOffset >= 0 && todayOffset < spanOf(view) ? today : focus
   const { editing, dialogs } = useEventEditing(store, data.calendars, currentDay, now)
 
-  const goTo = useCallback((day: DayKey) => setTarget(viewTarget(view, day, true)), [view])
+  const goTo = useCallback(
+    (day: DayKey, smooth = false) => {
+      const nextTarget = viewTarget(view, day, smooth)
+      // Repeated navigation keys need the new leading day before the next browser scroll event.
+      if (!smooth) setLeadingDay(nextTarget.day)
+      setTarget(nextTarget)
+    },
+    [view],
+  )
   const changeView = (next: View) => {
     if (next === view) return
     const nextTarget = viewTarget(next, currentDay, false)
@@ -95,7 +103,7 @@ export function App(
             today={today}
             focus={view === "week" ? addDays(leadingDay, 3) : focus}
             view={view}
-            onSelectDay={day => goTo(day)}
+            onSelectDay={day => goTo(day, true)}
             onModeChange={setMode}
             onSettingsChange={update}
           />

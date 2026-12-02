@@ -79,9 +79,10 @@ export function ViewHeader(
 /** Work out the header text from the view and the day at its leading edge. */
 const titles = (view: View, focus: DayKey) => {
   if (view === "week") {
-    // The middle day puts the title and ISO week number in the week that holds most of the columns.
+    // The middle day names the month that holds most of the columns.
     const middle = addDays(focus, 3)
-    return { title: formatDay(middle, "monthYear"), subtitle: `Week ${isoWeek(middle)}` }
+    // Advancing one day maps a Sunday start to its ISO Monday.
+    return { title: formatDay(middle, "monthYear"), subtitle: `Week ${isoWeek(addDays(focus, 1))}` }
   }
   if (view === "day") return { title: formatDay(focus, "long"), subtitle: focus.slice(0, 4) }
   if (view === "month") return { title: formatDay(focus, "monthYear"), subtitle: "" }
