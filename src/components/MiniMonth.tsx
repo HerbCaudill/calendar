@@ -14,11 +14,11 @@ export function MiniMonth(
   const months = offset.focus === focus ? offset.months : 0
   const [year, month] = focus.split("-").map(Number)
   const first = toDayKey(new Date(year, month - 1 + months, 1))
-  const gridStart = startOfWeek(first)
+  const gridStart = startOfWeek(first, 0)
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
   const highlighted = (day: DayKey) =>
     view === "week"
-      ? startOfWeek(day) === startOfWeek(focus)
+      ? startOfWeek(day, 0) === startOfWeek(focus, 0)
       : view === "day"
         ? day === focus
         : false
@@ -42,7 +42,7 @@ export function MiniMonth(
         </span>
       </div>
       <div className="mt-3 grid grid-cols-7 text-center">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+        {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
           <span key={i} className="pb-1 text-[10px] text-stone-400">
             {d}
           </span>
@@ -50,7 +50,7 @@ export function MiniMonth(
         {days.map(day => {
           const isToday = day === today
           const inMonth = day.slice(0, 7) === first.slice(0, 7)
-          const weekday = daysBetween(startOfWeek(day), day)
+          const weekday = daysBetween(startOfWeek(day, 0), day)
           return (
             <button
               key={day}
