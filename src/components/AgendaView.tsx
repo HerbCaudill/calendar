@@ -1,4 +1,5 @@
 import { selectDay, type DayItems, type ShownEvent, type Stripe } from "@/data/selectDay"
+import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useHotkeys } from "@/hooks/useHotkeys"
 import {
   addDays,
@@ -128,12 +129,8 @@ export function AgendaView(
     j: () => move(1),
     ArrowUp: () => move(-1),
     k: () => move(-1),
-    Escape: () => setSelectedKey(null),
-    "mod+j": () => {
-      if (selected?.event?.conferenceUrl)
-        window.open(selected.event.conferenceUrl, "_blank", "noopener")
-    },
   })
+  useEventHotkeys(selected?.event, () => setSelectedKey(null))
 
   return (
     <div className="absolute inset-0 flex">

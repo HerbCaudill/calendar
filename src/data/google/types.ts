@@ -53,6 +53,10 @@ export type GoogleEvent = {
   transparency?: "opaque" | "transparent"
   /** The series this occurrence belongs to. */
   recurringEventId?: string
+  /** When this occurrence was scheduled in its series, before any change to it. */
+  originalStartTime?: GoogleTime
+  /** RRULE, EXDATE and similar lines, on a series. */
+  recurrence?: string[]
 }
 
 /** A start or end time. */
@@ -61,6 +65,8 @@ export type GoogleTime = {
   date?: string
   /** RFC 3339 time for timed events. */
   dateTime?: string
+  /** IANA time zone, which recurring events need. */
+  timeZone?: string
 }
 
 /** One page of an events list. */

@@ -2,7 +2,9 @@ import type { ShownEvent } from "@/data/selectDay"
 import type { Attendee } from "@/data/types"
 import { formatDay, formatTimeRange, toDayKey } from "@/lib/dates"
 import { IconCheck, IconCircle, IconMapPin, IconUsers, IconVideo, IconX } from "@tabler/icons-react"
+import { cn } from "@/lib/utils"
 import { Dot } from "./Dot"
+import { useEditing } from "@/hooks/useEditing"
 import { Kbd } from "./Kbd"
 
 /** The selected event's details. */
@@ -11,6 +13,10 @@ export function EventDetail(
   { event, onClose }: Props,
 ) {
   const details = event.event
+  const editing = useEditing()
+  const editable = details ? editing.canEdit(details) : false
+  const self = details?.attendees?.find(a => a.self)
+  const invited = self && !self.organizer
   const day = toDayKey(event.start)
   const when = event.allDay
     ? `${formatDay(day, "long")} · All day`
@@ -87,6 +93,41 @@ export function EventDetail(
           <Notes text={details.description} />
         </>
       )}
+
+      {details && invited && (
+        <div className="mt-5 flex items-center gap-3 text-[13px]">
+          <span className="text-stone-500">Going?</span>
+          <div role="group" aria-label="Reply" className="flex rounded-lg bg-stone-100 p-0.5">
+            {replies.map(([response, label]) => (
+              <button
+                key={response}
+                type="button"
+                aria-pressed={self.response === response}
+                onClick={() => editing.respond(details, response)}
+                className={cn(
+                  "rounded-md px-3 py-1 focus-visible:outline-2 focus-visible:outline-stone-400",
+                  self.response === response
+                    ? "bg-white font-medium shadow-sm"
+                    : "text-stone-500 hover:text-stone-800",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {details && editable && (
+        <div className="mt-5 flex gap-2 border-t border-stone-100 pt-3.5 text-xs text-stone-500">
+          <button type="button" onClick={() => editing.edit(details)} className={actionClass}>
+            <Kbd>E</Kbd> Edit
+          </button>
+          <button type="button" onClick={() => editing.remove(details)} className={actionClass}>
+            <Kbd>⌫</Kbd> Delete
+          </button>
+        </div>
+      )}
     </article>
   )
 }
@@ -122,6 +163,15 @@ const responseLabel = (attendee: Attendee) =>
         tentative: "Maybe",
         needsAction: "Awaiting reply",
       }[attendee.response]
+
+const replies = [
+  ["accepted", "Yes"],
+  ["tentative", "Maybe"],
+  ["declined", "No"],
+] as const
+
+const actionClass =
+  "flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-2 focus-visible:outline-stone-400"
 
 type Props = {
   /** The event. */

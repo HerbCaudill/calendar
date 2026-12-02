@@ -9,8 +9,15 @@ import type { Calendar, Group, SnoozedTask } from "../types"
 /** The fictional calendars, groups, events and tasks. */
 export const fixtureData: FixtureData = {
   calendars: [
-    { id: "herb", name: "Herb", color: "#2563eb", access: "events", kind: "mine" },
-    { id: "personal", name: "Personal", color: "#16a34a", access: "events", kind: "mine" },
+    { id: "herb", name: "Herb", color: "#2563eb", access: "events", kind: "mine", writable: true },
+    {
+      id: "personal",
+      name: "Personal",
+      color: "#16a34a",
+      access: "events",
+      kind: "mine",
+      writable: true,
+    },
     {
       id: "holidays-es",
       name: "Holidays in Spain",
@@ -58,7 +65,14 @@ export const fixtureData: FixtureData = {
     ],
     ["2026-12-03", 16.5, 18, "Board prep with Shane", "herb", { attendees: ["Shane Kunkle"] }],
     ["2026-12-03", 19.5, 21, "Dinner with Marta and Jordi", "personal", { location: "Bar Mut" }],
-    ["2026-12-04", 16.5, 17, "1:1 with Brent", "herb", { zoom: true, attendees: ["Brent Keller"] }],
+    [
+      "2026-12-04",
+      16.5,
+      17,
+      "1:1 with Brent",
+      "herb",
+      { zoom: true, attendees: ["Brent Keller"], invitedBy: "Brent Keller" },
+    ],
     ["2026-12-04", 18, 20, "Drive to Tamariu", "personal"],
     ["2026-12-05", 10, 13, "Hike – Camí de Ronda", "personal"],
     ["2026-12-06", 17.5, 19.5, "Drive back to Barcelona", "personal"],
@@ -147,5 +161,12 @@ type OneOff = [
   end: number,
   title: string,
   calendarId: string,
-  details?: { location?: string; zoom?: boolean; attendees?: string[]; description?: string },
+  details?: {
+    location?: string
+    zoom?: boolean
+    attendees?: string[]
+    description?: string
+    /** The organizer, when Herb is a guest who hasn't replied. */
+    invitedBy?: string
+  },
 ]

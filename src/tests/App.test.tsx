@@ -104,3 +104,66 @@ describe("groups", () => {
     expect(screen.queryByRole("radiogroup", { name: "Family display" })).not.toBeInTheDocument()
   })
 })
+
+describe("editing", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 40))
+    localStorage.clear()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const openAgenda = async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.keyboard("a")
+    await screen.findByRole("button", { name: /Dentist/ })
+    return user
+  }
+
+  it("creates an event from the keyboard, at the next hour today", async () => {
+    const user = await openAgenda()
+    await user.keyboard("n")
+    const dialog = screen.getByRole("dialog", { name: "New event" })
+    await user.type(within(dialog).getByLabelText("Title"), "Call Calvin{Enter}")
+    expect(
+      await screen.findByRole("button", { name: /11:00–12:00.*Call Calvin/ }),
+    ).toBeInTheDocument()
+  })
+
+  it("edits the selected event", async () => {
+    const user = await openAgenda()
+    await user.click(screen.getByRole("button", { name: /Dentist/ }))
+    await user.keyboard("e")
+    const title = within(screen.getByRole("dialog", { name: "Edit event" })).getByLabelText("Title")
+    await user.clear(title)
+    await user.type(title, "Dentist – cleaning{Enter}")
+    expect(await screen.findByRole("article", { name: "Dentist – cleaning" })).toBeInTheDocument()
+  })
+
+  it("deletes this and following occurrences of a recurring event", async () => {
+    const user = await openAgenda()
+    const standups = () => screen.getAllByRole("button", { name: /16:00–16:15.*Standup/ }).length
+    const before = standups()
+    const wednesday = within(screen.getByRole("region", { name: "Wednesday 2 December" }))
+    await user.click(wednesday.getByRole("button", { name: /Standup/ }))
+    await user.keyboard("{Backspace}")
+    const dialog = screen.getByRole("dialog", { name: "Delete recurring event" })
+    await user.click(within(dialog).getByLabelText("This and following events"))
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }))
+    await vi.waitFor(() => expect(standups()).toBeLessThan(before))
+    expect(screen.getByRole("region", { name: "Tuesday 1 December" })).toHaveTextContent("Standup")
+    expect(screen.getByRole("region", { name: "Thursday 3 December" })).not.toHaveTextContent(
+      "Standup",
+    )
+  })
+
+  it("replies to an invitation", async () => {
+    const user = await openAgenda()
+    await user.click(screen.getByRole("button", { name: /1:1 with Brent/ }))
+    await user.click(screen.getByRole("button", { name: "Maybe" }))
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Maybe" })).toHaveAttribute("aria-pressed", "true"),
+    )
+  })
+})

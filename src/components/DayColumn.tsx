@@ -1,14 +1,27 @@
 import { layoutTimed } from "@/data/layoutTimed"
 import type { DayItems, ShownEvent } from "@/data/selectDay"
+import type { Preview } from "@/hooks/useGridDrag"
 import { formatDay, formatTime, formatTimeRange, hourOf, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { useMemo, type CSSProperties } from "react"
+import { useMemo, type CSSProperties, type PointerEvent } from "react"
 import { Dot } from "./Dot"
 
-/** One day of the hourly grid: events, busy blocks, busy stripes and the now line. */
+/** One day of the hourly grid: events, busy blocks, busy stripes, the now line and any drag preview. */
 export function DayColumn(
   /** Component props. */
-  { day, items, width, hourPx, sun, nowHour }: Props,
+  {
+    day,
+    items,
+    width,
+    hourPx,
+    sun,
+    nowHour,
+    selectedKey,
+    preview,
+    onSelect,
+    onEventPointerDown,
+    onEmptyPointerDown,
+  }: Props,
 ) {
   const placed = useMemo(() => layoutTimed(items.timed), [items.timed])
   const stripeSpace = items.stripes.length ? items.stripes.length * 5 + 4 : 0
@@ -19,7 +32,8 @@ export function DayColumn(
     <div
       role="group"
       aria-label={formatDay(day, "long")}
-      className="relative flex-none snap-start border-l border-stone-100"
+      onPointerDown={onEmptyPointerDown}
+      className="relative flex-none snap-start border-l border-stone-100 select-none"
       style={{
         width,
         height: 24 * hourPx,
@@ -47,21 +61,47 @@ export function DayColumn(
 
       {placed.map(({ item, column, columns }) => {
         const top = y(item.start)
-        const height = Math.max(18, y(item.end) - top - 2)
         const columnWidth = usable / columns
         return (
           <EventBlock
             key={item.key}
             event={item}
+            selected={item.key === selectedKey}
+            dragging={item.key === preview?.key}
+            onSelect={() => onSelect(item.key)}
+            onPointerDown={(e, mode) => onEventPointerDown(e, item, mode)}
             style={{
               top: top + 1,
-              height,
+              height: Math.max(18, y(item.end) - top - 2),
               left: LEFT + column * columnWidth,
               width: columnWidth - 1,
             }}
           />
         )
       })}
+
+      {preview && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute z-20 overflow-hidden rounded-[5px] border border-stone-400 bg-white/90 px-[7px] py-1 shadow-md"
+          style={{
+            top: y(preview.start) + 1,
+            height: Math.max(18, y(preview.end) - y(preview.start) - 2),
+            left: LEFT,
+            width: usable - 1,
+          }}
+        >
+          <div className="flex items-center gap-[5px]">
+            {preview.color && <Dot color={preview.color} />}
+            <span className="truncate text-[11.5px] leading-[14px] font-semibold">
+              {preview.title}
+            </span>
+          </div>
+          <div className="text-[10.5px] leading-[14px] text-stone-500">
+            {formatTimeRange(preview.start, preview.end)}
+          </div>
+        </div>
+      )}
 
       {nowHour !== undefined && (
         <div
@@ -78,19 +118,46 @@ export function DayColumn(
 }
 
 /** A timed event as a white card with its calendar's dot, or a hatched busy block. */
-function EventBlock({ event, style }: { event: ShownEvent; style: CSSProperties }) {
+function EventBlock({
+  event,
+  selected,
+  dragging,
+  style,
+  onSelect,
+  onPointerDown,
+}: {
+  event: ShownEvent
+  selected: boolean
+  dragging: boolean
+  style: CSSProperties
+  onSelect: () => void
+  onPointerDown: (event: PointerEvent, mode: "move" | "resize") => void
+}) {
   const short = (style.height as number) < 30
   const time = formatTimeRange(event.start, event.end)
   const label = event.busy ? `${event.title} busy, ${time}` : `${event.title}, ${time}`
+  const interactive = !event.busy
   return (
     <div
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
       aria-label={label}
+      aria-pressed={interactive ? selected : undefined}
       title={`${label} · ${event.source}`}
+      onPointerDown={interactive ? e => onPointerDown(e, "move") : e => e.stopPropagation()}
+      onKeyDown={e => {
+        if (interactive && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault()
+          onSelect()
+        }
+      }}
       className={cn(
-        "absolute overflow-hidden rounded-[5px] border",
+        "absolute overflow-hidden rounded-[5px] border focus-visible:outline-2 focus-visible:outline-stone-400",
         event.busy
           ? "border-stone-200 bg-[repeating-linear-gradient(135deg,var(--color-stone-100)_0_4px,white_4px_8px)] text-stone-500"
-          : "border-stone-200 bg-white shadow-[0_1px_2px_rgb(28_25_23/0.05)]",
+          : "cursor-default border-stone-200 bg-white shadow-[0_1px_2px_rgb(28_25_23/0.05)]",
+        selected && "border-stone-500 ring-1 ring-stone-500",
+        dragging && "opacity-40",
         short ? "flex items-center gap-[5px] px-1.5" : "px-[7px] py-1",
       )}
       style={style}
@@ -121,6 +188,13 @@ function EventBlock({ event, style }: { event: ShownEvent; style: CSSProperties 
             {event.event?.location && ` · ${event.event.location}`}
           </div>
         </>
+      )}
+      {interactive && (
+        <div
+          aria-hidden
+          onPointerDown={e => onPointerDown(e, "resize")}
+          className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize"
+        />
       )}
     </div>
   )
@@ -154,4 +228,14 @@ type Props = {
   sun: Sun | null
   /** The current hour, on today's column only. */
   nowHour?: number
+  /** The selected event's key. */
+  selectedKey: string | null
+  /** Where a drag would put an event on this day. */
+  preview?: Preview
+  /** Select an event from the keyboard. */
+  onSelect: (key: string) => void
+  /** Start dragging an event or its bottom edge. */
+  onEventPointerDown: (event: PointerEvent, shown: ShownEvent, mode: "move" | "resize") => void
+  /** Start sweeping out a new event. */
+  onEmptyPointerDown: (event: PointerEvent<HTMLElement>) => void
 }

@@ -23,12 +23,14 @@ export function toCalendarEvent(
     conferenceUrl: conferenceUrlOf(event),
     attendees: event.attendees?.map((guest): Attendee => ({
       name: guest.displayName ?? guest.email ?? "Guest",
+      email: guest.email,
       response: guest.responseStatus ?? "needsAction",
       ...(guest.organizer && { organizer: true }),
       ...(guest.self && { self: true }),
     })),
     ...(event.transparency === "transparent" && { transparent: true }),
     ...(event.recurringEventId && { recurringEventId: event.recurringEventId }),
+    ...(event.originalStartTime && { originalStart: toDate(event.originalStartTime) }),
   }
 }
 

@@ -1,6 +1,15 @@
 import { addDays, atHour, daysBetween, startOfWeek, toDayKey, type DayKey } from "@/lib/dates"
 import type { CalendarData } from "./CalendarData"
-import type { CalendarEvent, CalendarSource, Interval, SnoozedTask, TaskSource } from "./types"
+import type {
+  CalendarEvent,
+  CalendarSource,
+  EventDraft,
+  Interval,
+  RecurrenceScope,
+  Rsvp,
+  SnoozedTask,
+  TaskSource,
+} from "./types"
 
 /** Create a store that loads calendar data a week at a time and indexes it by day. */
 export function createCalendarStore(
@@ -68,6 +77,26 @@ export function createCalendarStore(
 
   source.subscribe?.(() => void reload())
 
+  /** Show a change straight away, save it, then reload; put things back if saving fails. */
+  const edit = async (
+    before: CalendarEvent | null,
+    after: CalendarEvent | null,
+    save: (() => Promise<unknown>) | undefined,
+  ) => {
+    const previous = data.eventsByDay
+    update({ eventsByDay: replaceEvent(previous, before, after) })
+    try {
+      if (!save) throw new Error("This calendar can't be edited here")
+      await save()
+      await reload()
+    } catch (error) {
+      update({
+        eventsByDay: previous,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+
   return {
     /** Get the current data; a new object after every change. */
     getSnapshot: () => data,
@@ -99,6 +128,53 @@ export function createCalendarStore(
 
     /** Reload everything loaded so far, such as after signing in. */
     reload,
+
+    /** Create an event. */
+    createEvent: (
+      /** What to create. */
+      draft: EventDraft,
+    ) =>
+      edit(
+        null,
+        { id: `draft-${Date.now()}`, ...draft },
+        source.createEvent && (() => source.createEvent!(draft)),
+      ),
+
+    /** Change an event or its series; only a single occurrence shows before saving finishes. */
+    updateEvent: (
+      /** The event as shown. */
+      event: CalendarEvent,
+      /** Fields to change. */
+      changes: Partial<EventDraft>,
+      /** Which occurrences to change. */
+      scope: RecurrenceScope,
+    ) =>
+      edit(
+        event,
+        { ...event, ...changes },
+        source.updateEvent && (() => source.updateEvent!(event, changes, scope)),
+      ),
+
+    /** Delete an event or part of its series. */
+    deleteEvent: (
+      /** The event as shown. */
+      event: CalendarEvent,
+      /** Which occurrences to delete. */
+      scope: RecurrenceScope,
+    ) => edit(event, null, source.deleteEvent && (() => source.deleteEvent!(event, scope))),
+
+    /** Reply to an invitation. */
+    respond: (
+      /** The event. */
+      event: CalendarEvent,
+      /** Herb's answer. */
+      response: Rsvp,
+    ) =>
+      edit(
+        event,
+        { ...event, attendees: event.attendees?.map(a => (a.self ? { ...a, response } : a)) },
+        source.respond && (() => source.respond!(event, response)),
+      ),
   }
 }
 
@@ -120,6 +196,30 @@ const indexEvents = (
   const next = new Map(previous)
   for (const day of days) next.set(day, [])
   for (const event of events) for (const day of daysTouched(event)) next.get(day)?.push(event)
+  return next
+}
+
+/** Swap one event for another in the days already loaded; either may be null. */
+const replaceEvent = (
+  eventsByDay: Map<DayKey, CalendarEvent[]>,
+  before: CalendarEvent | null,
+  after: CalendarEvent | null,
+) => {
+  const next = new Map(eventsByDay)
+  if (before)
+    for (const day of daysTouched(before)) {
+      const events = next.get(day)
+      if (events)
+        next.set(
+          day,
+          events.filter(e => e.id !== before.id || e.calendarId !== before.calendarId),
+        )
+    }
+  if (after)
+    for (const day of daysTouched(after)) {
+      const events = next.get(day)
+      if (events) next.set(day, [...events, after])
+    }
   return next
 }
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { openMeteoFixture } from "./fixtures/openMeteoFixture"
 
 const open = async (page: Page) => {
@@ -11,6 +11,24 @@ const open = async (page: Page) => {
 }
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
+
+/** Drag from the middle of an element, or from a point inside it, by an offset. */
+const drag = async (
+  page: Page,
+  locator: Locator,
+  dx: number,
+  dy: number,
+  from?: { x: number; y: number },
+) => {
+  const box = (await locator.boundingBox())!
+  const x = box.x + (from?.x ?? box.width / 2)
+  const y = box.y + (from?.y ?? box.height / 2)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 })
+  await page.mouse.move(x + dx, y + dy, { steps: 4 })
+  await page.mouse.up()
+}
 
 // The fixtures' "now": Wednesday 2 December 2026 at 10:40 in Barcelona.
 const NOW = new Date("2026-12-02T10:40:00+01:00")
@@ -109,4 +127,66 @@ test("shades the night and labels Barcelona's sunrise and sunset", async ({ page
   // The week opens on Monday 30 November: sunrise just before 8:00, sunset around 17:20.
   await expect(page.getByTitle("Sunrise")).toHaveText(/^7:5\d$/)
   await expect(page.getByTitle("Sunset")).toHaveText(/^17:2\d$/)
+})
+
+// One hour on the week grid.
+const HOUR = 44
+
+test.describe("editing in the week view", () => {
+  test("selects an event to show its details", async ({ page }) => {
+    await open(page)
+    await page.getByRole("button", { name: "Dentist, 12:00–13:00" }).click()
+    await expect(page.getByRole("article", { name: "Dentist" })).toContainText("Dr. Puig, Gràcia")
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("article")).toHaveCount(0)
+  })
+
+  test("moves an event by dragging, snapping to 15 minutes", async ({ page }) => {
+    await open(page)
+    await drag(page, page.getByRole("button", { name: "Dentist, 12:00–13:00" }), 0, HOUR + 5)
+    await expect(page.getByRole("button", { name: "Dentist, 13:00–14:00" })).toBeVisible()
+  })
+
+  test("moves an event to another day", async ({ page }) => {
+    await open(page)
+    const dentist = page.getByRole("button", { name: "Dentist, 12:00–13:00" })
+    const width = (await page.getByRole("group", { name: "Thursday 3 December" }).boundingBox())!
+      .width
+    await drag(page, dentist, width, 0)
+    const thursday = page.getByRole("group", { name: "Thursday 3 December" })
+    await expect(thursday.getByRole("button", { name: "Dentist, 12:00–13:00" })).toBeVisible()
+  })
+
+  test("stretches an event by dragging its bottom edge", async ({ page }) => {
+    await open(page)
+    const dentist = page.getByRole("button", { name: "Dentist, 12:00–13:00" })
+    const height = (await dentist.boundingBox())!.height
+    await drag(page, dentist, 0, HOUR / 2, { x: 20, y: height - 2 })
+    await expect(page.getByRole("button", { name: "Dentist, 12:00–13:30" })).toBeVisible()
+  })
+
+  test("asks which occurrences to move when an event repeats", async ({ page }) => {
+    await open(page)
+    const wednesday = page.getByRole("group", { name: "Wednesday 2 December" })
+    await drag(page, wednesday.getByRole("button", { name: "Standup, 16:00–16:15" }), 0, -HOUR)
+    const dialog = page.getByRole("dialog", { name: "Change recurring event" })
+    await dialog.getByLabel("All events").check()
+    await dialog.getByRole("button", { name: "Save" }).click()
+    const monday = page.getByRole("group", { name: "Monday 30 November" })
+    await expect(monday.getByRole("button", { name: "Standup, 15:00–15:15" })).toBeVisible()
+  })
+
+  test("sweeps out a new event on an empty stretch", async ({ page }) => {
+    await open(page)
+    const thursday = page.getByRole("group", { name: "Thursday 3 December" })
+    await drag(page, thursday, 0, HOUR * 1.5, { x: 30, y: HOUR * 9 + 2 })
+    const dialog = page.getByRole("dialog", { name: "New event" })
+    await expect(dialog.getByLabel("Start", { exact: true })).toHaveValue("09:00")
+    await expect(dialog.getByLabel("End", { exact: true })).toHaveValue("10:30")
+    await dialog.getByLabel("Title").fill("Write the year-end letter")
+    await dialog.getByRole("button", { name: "Save" }).click()
+    await expect(
+      thursday.getByRole("button", { name: "Write the year-end letter, 9:00–10:30" }),
+    ).toBeVisible()
+  })
 })

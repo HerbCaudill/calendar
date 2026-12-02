@@ -88,3 +88,55 @@ describe("createCalendarStore with background sync", () => {
     expect(src.listEvents).toHaveBeenCalledTimes(2)
   })
 })
+
+describe("createCalendarStore edits", () => {
+  const meeting = {
+    id: "meeting",
+    calendarId: "herb",
+    title: "Meeting",
+    start: atHour("2026-12-02", 10),
+    end: atHour("2026-12-02", 11),
+    allDay: false,
+  }
+  const editable = () => {
+    const src = source()
+    vi.mocked(src.listEvents).mockResolvedValue([meeting])
+    let finish = () => {}
+    let fail: (error: Error) => void = () => {}
+    const updateEvent = vi.fn(
+      () => new Promise<void>((resolve, reject) => ((finish = resolve), (fail = reject))),
+    )
+    return { src: { ...src, updateEvent }, finish: () => finish(), fail: (e: Error) => fail(e) }
+  }
+  const titlesOn = (store: ReturnType<typeof createCalendarStore>, day: string) =>
+    store
+      .getSnapshot()
+      .eventsByDay.get(day)
+      ?.map(e => `${e.title} ${e.start.getHours()}`)
+
+  it("shows a move straight away, before the source confirms it", async () => {
+    const { src, finish } = editable()
+    const store = createCalendarStore(src, tasks)
+    await store.ensureDays("2026-11-30", "2026-12-06")
+    const moved = { start: atHour("2026-12-03", 14), end: atHour("2026-12-03", 15) }
+    const saving = store.updateEvent(meeting, moved, "this")
+    expect(titlesOn(store, "2026-12-02")).toEqual([])
+    expect(titlesOn(store, "2026-12-03")).toEqual(["Meeting 14"])
+    vi.mocked(src.listEvents).mockResolvedValue([{ ...meeting, ...moved }])
+    finish()
+    await saving
+    expect(src.updateEvent).toHaveBeenCalledWith(meeting, moved, "this")
+    expect(titlesOn(store, "2026-12-03")).toEqual(["Meeting 14"])
+  })
+
+  it("puts an event back and reports the error when saving fails", async () => {
+    const { src, fail } = editable()
+    const store = createCalendarStore(src, tasks)
+    await store.ensureDays("2026-11-30", "2026-12-06")
+    const saving = store.updateEvent(meeting, { title: "Renamed" }, "this")
+    fail(new Error("Forbidden"))
+    await saving
+    expect(titlesOn(store, "2026-12-02")).toEqual(["Meeting 10"])
+    expect(store.getSnapshot().error).toBe("Forbidden")
+  })
+})

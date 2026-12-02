@@ -1,0 +1,199 @@
+import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
+import { addDays, atHour, toDayKey } from "@/lib/dates"
+import { cn } from "@/lib/utils"
+import { useState, type FormEvent, type ReactNode } from "react"
+import { buttonStyles } from "./buttonStyles"
+import { Modal } from "./Modal"
+
+/** Create or edit an event's title, calendar, time, place and notes. */
+export function EventEditor(
+  /** Component props. */
+  { event, initial, calendars, onSave, onClose }: Props,
+) {
+  const start = event?.start ?? initial.start
+  const end = event?.end ?? initial.end
+  const allDayAtStart = event?.allDay ?? initial.allDay ?? false
+  const [form, setForm] = useState({
+    title: event?.title ?? "",
+    calendarId: event?.calendarId ?? initial.calendarId ?? calendars[0]?.id ?? "",
+    allDay: allDayAtStart,
+    startDay: toDayKey(start),
+    // All-day ends are exclusive; the form shows the last day.
+    endDay: allDayAtStart ? addDays(toDayKey(end), -1) : toDayKey(end),
+    startTime: timeOf(start),
+    endTime: timeOf(end),
+    location: event?.location ?? "",
+    description: event?.description ?? "",
+  })
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
+    setForm(previous => ({ ...previous, [key]: value }))
+
+  const draft = (): EventDraft => {
+    const startAt = form.allDay ? atHour(form.startDay, 0) : atTime(form.startDay, form.startTime)
+    let endAt = form.allDay
+      ? atHour(addDays(form.endDay, 1), 0)
+      : atTime(form.startDay, form.endTime)
+    // An end time before the start means the event runs past midnight.
+    if (!form.allDay && endAt <= startAt) endAt = atTime(addDays(form.startDay, 1), form.endTime)
+    return {
+      calendarId: form.calendarId,
+      title: form.title.trim() || "(No title)",
+      start: startAt,
+      end: endAt,
+      allDay: form.allDay,
+      location: form.location.trim() || undefined,
+      description: form.description.trim() || undefined,
+    }
+  }
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onSave(draft())
+  }
+
+  return (
+    <Modal title={event ? "Edit event" : "New event"} onClose={onClose} className="w-[420px]">
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <input
+          autoFocus
+          aria-label="Title"
+          placeholder="Title"
+          value={form.title}
+          onChange={e => set("title", e.target.value)}
+          className={cn(field, "text-[15px] font-medium")}
+        />
+        <Row label="Calendar">
+          <select
+            value={form.calendarId}
+            onChange={e => set("calendarId", e.target.value)}
+            disabled={Boolean(event)}
+            className={field}
+          >
+            {calendars.map(calendar => (
+              <option key={calendar.id} value={calendar.id}>
+                {calendar.name}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            checked={form.allDay}
+            onChange={e => set("allDay", e.target.checked)}
+            className="accent-stone-900"
+          />
+          All day
+        </label>
+        {form.allDay ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Row label="From">
+              <input
+                type="date"
+                value={form.startDay}
+                onChange={e => set("startDay", e.target.value)}
+                className={field}
+              />
+            </Row>
+            <Row label="To">
+              <input
+                type="date"
+                value={form.endDay}
+                onChange={e => set("endDay", e.target.value)}
+                className={field}
+              />
+            </Row>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+            <Row label="Date">
+              <input
+                type="date"
+                value={form.startDay}
+                onChange={e => set("startDay", e.target.value)}
+                className={field}
+              />
+            </Row>
+            <Row label="Start">
+              <input
+                type="time"
+                step={300}
+                value={form.startTime}
+                onChange={e => set("startTime", e.target.value)}
+                className={field}
+              />
+            </Row>
+            <Row label="End">
+              <input
+                type="time"
+                step={300}
+                value={form.endTime}
+                onChange={e => set("endTime", e.target.value)}
+                className={field}
+              />
+            </Row>
+          </div>
+        )}
+        <Row label="Location">
+          <input
+            value={form.location}
+            onChange={e => set("location", e.target.value)}
+            className={field}
+          />
+        </Row>
+        <Row label="Notes">
+          <textarea
+            rows={3}
+            value={form.description}
+            onChange={e => set("description", e.target.value)}
+            className={cn(field, "resize-y")}
+          />
+        </Row>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={onClose} className={buttonStyles.quiet}>
+            Cancel
+          </button>
+          <button type="submit" className={buttonStyles.primary}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+/** A labeled field. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-stone-500">
+      {label}
+      {children}
+    </label>
+  )
+}
+
+/** Format a moment as an `HH:MM` value for a time input. */
+const timeOf = (date: Date) =>
+  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
+
+/** Combine a day and an `HH:MM` time. */
+const atTime = (day: string, time: string) => {
+  const [hours, minutes] = time.split(":").map(Number)
+  return atHour(day, hours + minutes / 60)
+}
+
+const field =
+  "w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-[13px] font-normal text-stone-900 outline-none focus:border-stone-500 disabled:bg-stone-50 disabled:text-stone-500"
+
+type Props = {
+  /** The event to edit; omitted for a new one. */
+  event?: CalendarEvent
+  /** Starting values for a new event. */
+  initial: Partial<EventDraft> & { start: Date; end: Date }
+  /** Calendars Herb can write to. */
+  calendars: Calendar[]
+  /** Save the draft. */
+  onSave: (draft: EventDraft) => void
+  /** Close without saving. */
+  onClose: () => void
+}

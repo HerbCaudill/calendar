@@ -1,4 +1,5 @@
 import { AgendaView } from "@/components/AgendaView"
+import { EditingContext } from "@/components/EditingContext"
 import { MonthView } from "@/components/MonthView"
 import { ShortcutsDialog } from "@/components/ShortcutsDialog"
 import { Sidebar } from "@/components/Sidebar"
@@ -8,6 +9,7 @@ import { WeekView } from "@/components/WeekView"
 import type { CalendarStore } from "@/data/createCalendarStore"
 import type { Group } from "@/data/types"
 import { useCalendarData } from "@/hooks/useCalendarData"
+import { useEventEditing } from "@/hooks/useEventEditing"
 import type { ScrollTarget } from "@/hooks/useEndlessScroll"
 import { useGoogleSession, type Google } from "@/hooks/useGoogleSession"
 import { useHotkeys } from "@/hooks/useHotkeys"
@@ -35,6 +37,10 @@ export function App(
     smooth: false,
   }))
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // Today when it's on screen, otherwise the focused day.
+  const currentDay =
+    daysBetween(focus, today) >= 0 && daysBetween(focus, today) < spanOf(view) ? today : focus
+  const { editing, dialogs } = useEventEditing(store, data.calendars, currentDay, now)
 
   const goTo = useCallback(
     (day: DayKey, smooth = true) => setTarget({ day: alignTo(view, day), smooth }),
@@ -42,11 +48,8 @@ export function App(
   )
   const changeView = (next: View) => {
     if (next === view) return
-    // Keep today in view when it's on screen; otherwise keep the same place.
-    const anchor =
-      daysBetween(focus, today) >= 0 && daysBetween(focus, today) < spanOf(view) ? today : focus
     update({ view: next })
-    setTarget({ day: alignTo(next, anchor), smooth: false })
+    setTarget({ day: alignTo(next, currentDay), smooth: false })
   }
   const step = (direction: 1 | -1) => {
     if (view === "month") {
@@ -66,46 +69,51 @@ export function App(
     ArrowRight: () => step(1),
     "mod+/": () => setShortcutsOpen(true),
     "?": () => setShortcutsOpen(true),
+    n: () => editing.create(),
   })
 
   const viewProps = { store, data, settings, now, target, onFocusChange: setFocus }
   const weekProps = { ...viewProps, weather, position }
   return (
-    <div className="app-shell">
-      <TopBar
-        onShowShortcuts={() => setShortcutsOpen(true)}
-        account={google ? { signedIn: session.signedIn, onSignIn: session.signIn } : undefined}
-        error={data.error}
-      />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar
-          data={data}
-          settings={settings}
-          today={today}
-          focus={view === "week" ? addDays(focus, 3) : focus}
-          view={view}
-          onSelectDay={day => goTo(day)}
-          onModeChange={setMode}
-          onSettingsChange={update}
+    <EditingContext value={editing}>
+      <div className="app-shell">
+        <TopBar
+          onShowShortcuts={() => setShortcutsOpen(true)}
+          account={google ? { signedIn: session.signedIn, onSignIn: session.signIn } : undefined}
+          error={data.error}
         />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ViewHeader
+        <div className="flex min-h-0 flex-1">
+          <Sidebar
+            data={data}
+            settings={settings}
+            today={today}
+            focus={view === "week" ? addDays(focus, 3) : focus}
             view={view}
-            focus={focus}
-            onToday={() => goTo(today)}
-            onStep={step}
-            onViewChange={changeView}
+            onSelectDay={day => goTo(day)}
+            onModeChange={setMode}
+            onSettingsChange={update}
           />
-          <main className="relative min-h-0 flex-1 overflow-hidden">
-            {view === "week" && <WeekView key="week" daysPerView={7} {...weekProps} />}
-            {view === "day" && <WeekView key="day" daysPerView={1} {...weekProps} />}
-            {view === "month" && <MonthView {...viewProps} />}
-            {view === "agenda" && <AgendaView {...viewProps} />}
-          </main>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ViewHeader
+              view={view}
+              focus={focus}
+              onToday={() => goTo(today)}
+              onStep={step}
+              onViewChange={changeView}
+              onNewEvent={() => editing.create()}
+            />
+            <main className="relative min-h-0 flex-1 overflow-hidden">
+              {view === "week" && <WeekView key="week" daysPerView={7} {...weekProps} />}
+              {view === "day" && <WeekView key="day" daysPerView={1} {...weekProps} />}
+              {view === "month" && <MonthView {...viewProps} />}
+              {view === "agenda" && <AgendaView {...viewProps} />}
+            </main>
+          </div>
         </div>
+        {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+        {dialogs}
       </div>
-      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-    </div>
+    </EditingContext>
   )
 }
 

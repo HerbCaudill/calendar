@@ -3,12 +3,15 @@ import { sunTimes } from "@/data/weather/sunTimes"
 import type { HourWeather, Position, Weather } from "@/data/weather/types"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
+import { useEventHotkeys } from "@/hooks/useEventHotkeys"
+import { useGridDrag } from "@/hooks/useGridDrag"
 import { addDays, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { AllDayChip } from "./AllDayChip"
 import { DayColumn } from "./DayColumn"
+import { EventDetail } from "./EventDetail"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
 import { WeatherStrip } from "./WeatherStrip"
@@ -58,46 +61,74 @@ export function WeekView(
   const allDayRows = Math.max(1, ...items.map(i => i.allDay.length + i.tasks.length))
   const allDayHeight = allDayRows * 19 + 8
   const showWeather = settings.showWeather
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const selected = useMemo(
+    () => items.flatMap(i => i.timed).find(e => e.key === selectedKey),
+    [items, selectedKey],
+  )
+  const deselect = useCallback(() => setSelectedKey(null), [])
+  useEventHotkeys(selected?.event, deselect)
+  const { preview, startEventDrag, startCreateDrag } = useGridDrag({
+    hourPx: HOUR_PX,
+    columnWidth,
+    onSelect: setSelectedKey,
+  })
+  const previewDay = preview && toDayKey(preview.start)
 
   return (
-    <div
-      ref={scrollRef}
-      data-testid="week-scroller"
-      className="absolute inset-0 snap-x snap-mandatory overflow-auto overscroll-none"
-      style={{ scrollPaddingLeft: GUTTER }}
-    >
-      <div className="relative" style={{ width: GUTTER + days.length * columnWidth }}>
-        {/* Day headers and the all-day area stay put while the hours scroll. */}
-        <div className="sticky top-0 z-20 flex border-b border-stone-200 bg-white">
-          <div className="sticky left-0 z-10 flex-none bg-white" style={{ width: GUTTER }} />
-          {days.map((day, i) => (
-            <DayHeader
-              key={day}
-              day={day}
-              isToday={day === today}
-              items={items[i]}
-              width={columnWidth}
-              allDayHeight={allDayHeight}
-              showWeather={showWeather}
-              weather={weather.get(day)}
-            />
-          ))}
-        </div>
-        <div className="flex">
-          <HourGutter sun={sunTimes(leadingDay, position)} />
-          {days.map((day, i) => (
-            <DayColumn
-              key={day}
-              day={day}
-              items={items[i]}
-              width={columnWidth}
-              hourPx={HOUR_PX}
-              sun={suns[i]}
-              nowHour={day === today ? hourOf(now, day) : undefined}
-            />
-          ))}
+    <div className="absolute inset-0">
+      <div
+        ref={scrollRef}
+        data-testid="week-scroller"
+        className="absolute inset-0 snap-x snap-mandatory overflow-auto overscroll-none"
+        style={{ scrollPaddingLeft: GUTTER }}
+      >
+        <div className="relative" style={{ width: GUTTER + days.length * columnWidth }}>
+          {/* Day headers and the all-day area stay put while the hours scroll. */}
+          <div className="sticky top-0 z-20 flex border-b border-stone-200 bg-white">
+            <div className="sticky left-0 z-10 flex-none bg-white" style={{ width: GUTTER }} />
+            {days.map((day, i) => (
+              <DayHeader
+                key={day}
+                day={day}
+                isToday={day === today}
+                items={items[i]}
+                width={columnWidth}
+                allDayHeight={allDayHeight}
+                showWeather={showWeather}
+                weather={weather.get(day)}
+              />
+            ))}
+          </div>
+          <div className="flex">
+            <HourGutter sun={sunTimes(leadingDay, position)} />
+            {days.map((day, i) => (
+              <DayColumn
+                key={day}
+                day={day}
+                items={items[i]}
+                width={columnWidth}
+                hourPx={HOUR_PX}
+                sun={suns[i]}
+                nowHour={day === today ? hourOf(now, day) : undefined}
+                selectedKey={selectedKey}
+                preview={preview && day === previewDay ? preview : undefined}
+                onSelect={setSelectedKey}
+                onEventPointerDown={(e, shown, mode) => startEventDrag(e, shown, day, mode)}
+                onEmptyPointerDown={e => {
+                  deselect()
+                  startCreateDrag(e, day)
+                }}
+              />
+            ))}
+          </div>
         </div>
       </div>
+      {selected && (
+        <div className="absolute top-3 right-4 z-30 max-h-[calc(100%-1.5rem)] w-[360px] overflow-y-auto rounded-[10px] shadow-[0_8px_30px_rgb(28_25_23/0.14)]">
+          <EventDetail event={selected} onClose={deselect} />
+        </div>
+      )}
     </div>
   )
 }

@@ -8,13 +8,21 @@ describe("createGoogleSource", () => {
   it("lists calendars, telling Herb's own from other people's", async () => {
     const { source } = setup()
     expect(await source.listCalendars()).toEqual([
-      { id: "herb@example.com", name: "Herb", color: "#2563eb", access: "events", kind: "mine" },
+      {
+        id: "herb@example.com",
+        name: "Herb",
+        color: "#2563eb",
+        access: "events",
+        kind: "mine",
+        writable: true,
+      },
       {
         id: "es.spain#holiday@group.v.calendar.google.com",
         name: "Holidays in Spain",
         color: "#d97706",
         access: "events",
         kind: "mine",
+        writable: false,
       },
       {
         id: "leslie@example.com",
@@ -22,6 +30,7 @@ describe("createGoogleSource", () => {
         color: "#7c3aed",
         access: "events",
         kind: "person",
+        writable: false,
       },
       {
         id: "shane@example.com",
@@ -29,6 +38,7 @@ describe("createGoogleSource", () => {
         color: "#7c3aed",
         access: "freeBusy",
         kind: "person",
+        writable: false,
       },
     ])
   })

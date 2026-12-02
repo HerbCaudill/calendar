@@ -9,15 +9,25 @@ export const shortcuts: ShortcutGroup[] = [
       { keys: ["A"], label: "Agenda view" },
       { keys: ["T"], label: "Go to today" },
       { keys: ["←", "→"], label: "Previous or next day, week or month" },
+      { keys: ["N"], label: "New event" },
       { keys: ["⌘/"], label: "Keyboard shortcuts" },
     ],
   },
   {
-    name: "Agenda",
+    name: "Selected event",
     items: [
-      { keys: ["↑", "↓"], label: "Previous or next event" },
-      { keys: ["⌘J"], label: "Join the selected event's video call" },
-      { keys: ["Esc"], label: "Close the event" },
+      { keys: ["↑", "↓"], label: "Previous or next event, in the agenda" },
+      { keys: ["E"], label: "Edit" },
+      { keys: ["⌫"], label: "Delete" },
+      { keys: ["⌘J"], label: "Join the video call" },
+      { keys: ["Esc"], label: "Close" },
+    ],
+  },
+  {
+    name: "Dragging in the week and day views",
+    items: [
+      { keys: ["⌘"], label: "Snap to 5 minutes instead of 15" },
+      { keys: ["⇧"], label: "Snap to 1 minute" },
     ],
   },
 ]

@@ -1,13 +1,13 @@
 import type { View } from "@/hooks/useSettings"
 import { addDays, formatDay, isoWeek, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react"
+import { IconChevronLeft, IconChevronRight, IconPlus } from "@tabler/icons-react"
 import { Kbd } from "./Kbd"
 
 /** The title, today and paging controls, and view switcher above the current view. */
 export function ViewHeader(
   /** Component props. */
-  { view, focus, onToday, onStep, onViewChange }: Props,
+  { view, focus, onToday, onStep, onViewChange, onNewEvent }: Props,
 ) {
   const { title, subtitle } = titles(view, focus)
   const unit = { day: "day", week: "week", month: "month", agenda: "day" }[view]
@@ -63,6 +63,15 @@ export function ViewHeader(
           )
         })}
       </div>
+      <button
+        type="button"
+        onClick={onNewEvent}
+        className="flex items-center gap-1.5 rounded-lg bg-stone-900 py-[5px] pr-2.5 pl-2 text-[13px] font-medium text-white hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400"
+      >
+        <IconPlus size={15} />
+        New event
+        <Kbd dark>N</Kbd>
+      </button>
     </div>
   )
 }
@@ -97,4 +106,6 @@ type Props = {
   onStep: (direction: 1 | -1) => void
   /** Switch view. */
   onViewChange: (view: View) => void
+  /** Open the editor for a new event. */
+  onNewEvent: () => void
 }

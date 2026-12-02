@@ -12,6 +12,8 @@ export type Calendar = {
   access: "events" | "freeBusy"
   /** Herb's own and subscribed calendars are listed; other people's appear through groups. */
   kind: "mine" | "person"
+  /** Whether Herb can add and change events. */
+  writable?: boolean
 }
 
 /** A user-defined synthetic calendar made of other people's calendars. */
@@ -55,12 +57,16 @@ export type CalendarEvent = {
   transparent?: boolean
   /** The recurring series this is an occurrence of. */
   recurringEventId?: string
+  /** When this occurrence was scheduled in its series, before any change to it alone. */
+  originalStart?: Date
 }
 
 /** A guest on an event. */
 export type Attendee = {
   /** Display name. */
   name: string
+  /** Email address, when known. */
+  email?: string
   /** RSVP state. */
   response: "accepted" | "declined" | "tentative" | "needsAction"
   /** Whether this guest organized the event. */
@@ -76,6 +82,30 @@ export type Interval = {
   /** Exclusive end. */
   end: Date
 }
+
+/** The editable fields of an event. */
+export type EventDraft = {
+  /** Calendar to put it on. */
+  calendarId: string
+  /** Title. */
+  title: string
+  /** Start. */
+  start: Date
+  /** Exclusive end. */
+  end: Date
+  /** Whether it covers whole days. */
+  allDay: boolean
+  /** Where. */
+  location?: string
+  /** Notes. */
+  description?: string
+}
+
+/** Which occurrences of a recurring event a change applies to. */
+export type RecurrenceScope = "this" | "following" | "all"
+
+/** An answer to an invitation. */
+export type Rsvp = "accepted" | "tentative" | "declined"
 
 /** A task from the tasks app, snoozed until a day. */
 export type SnoozedTask = {
@@ -105,6 +135,34 @@ export type CalendarSource = {
     /** The time span to read. */
     range: Interval,
   ): Promise<Record<string, Interval[]>>
+  /** Create an event. */
+  createEvent?(
+    /** What to create. */
+    draft: EventDraft,
+  ): Promise<CalendarEvent>
+  /** Change an event, or part or all of its series. */
+  updateEvent?(
+    /** The event as shown. */
+    event: CalendarEvent,
+    /** Fields to change; times move by the same amount across a series. */
+    changes: Partial<EventDraft>,
+    /** Which occurrences of a recurring event to change. */
+    scope: RecurrenceScope,
+  ): Promise<void>
+  /** Delete an event, or part or all of its series. */
+  deleteEvent?(
+    /** The event as shown. */
+    event: CalendarEvent,
+    /** Which occurrences of a recurring event to delete. */
+    scope: RecurrenceScope,
+  ): Promise<void>
+  /** Reply to an invitation. */
+  respond?(
+    /** The event. */
+    event: CalendarEvent,
+    /** Herb's answer. */
+    response: Rsvp,
+  ): Promise<void>
   /** Listen for changes found by background sync; returns an unsubscribe function. */
   subscribe?(
     /** Called after data changes. */

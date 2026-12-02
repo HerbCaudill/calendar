@@ -1,5 +1,6 @@
 import type { Calendar, CalendarEvent, CalendarSource, Interval } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
+import { createGoogleEditor } from "./createGoogleEditor"
 import { GoogleApiError } from "./GoogleApiError"
 import { toCalendarEvent } from "./toCalendarEvent"
 import type { GoogleCalendarListEntry, GoogleEventPage, GoogleFreeBusy } from "./types"
@@ -16,6 +17,7 @@ export function createGoogleSource(
   let calendars: Calendar[] = []
   const synced = new Map<string, Promise<SyncedCalendar>>()
   const listeners = new Set<() => void>()
+  const editor = createGoogleEditor(api)
 
   /** Read every event in the sync window, page by page, and remember the sync token. */
   const fullSync = async (calendarId: string): Promise<SyncedCalendar> => {
@@ -87,6 +89,20 @@ export function createGoogleSource(
 
   const eventCalendars = () => calendars.filter(c => c.access === "events")
 
+  /** Pull one calendar's changes into the cache. */
+  const syncCalendar = async (calendarId: string) => {
+    const calendar = await ensureSynced(calendarId)
+    const next = incrementalSync(calendarId, calendar)
+    synced.set(calendarId, next)
+    await next
+  }
+
+  /** Write, then pull the result back so the cache matches Google. */
+  const writeThenSync = async (calendarId: string, write: () => Promise<unknown>) => {
+    await write()
+    await syncCalendar(calendarId)
+  }
+
   return {
     async listCalendars() {
       try {
@@ -125,20 +141,28 @@ export function createGoogleSource(
       )
     },
 
+    async createEvent(draft) {
+      const created = await editor.createEvent(draft)
+      await syncCalendar(draft.calendarId)
+      return toCalendarEvent(draft.calendarId, created) ?? { id: created.id, ...draft }
+    },
+
+    updateEvent: (event, changes, scope) =>
+      writeThenSync(event.calendarId, () => editor.updateEvent(event, changes, scope)),
+
+    deleteEvent: (event, scope) =>
+      writeThenSync(event.calendarId, () => editor.deleteEvent(event, scope)),
+
+    respond: (event, response) =>
+      writeThenSync(event.calendarId, () => editor.respond(event, response)),
+
     subscribe(listener) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
 
     async sync() {
-      await Promise.all(
-        eventCalendars().map(async ({ id }) => {
-          const calendar = await ensureSynced(id)
-          const next = incrementalSync(id, calendar)
-          synced.set(id, next)
-          await next
-        }),
-      )
+      await Promise.all(eventCalendars().map(({ id }) => syncCalendar(id)))
       for (const listener of listeners) listener()
     },
   }
@@ -172,6 +196,7 @@ const toCalendar = (entry: GoogleCalendarListEntry): Calendar => {
     color: entry.backgroundColor ?? "#78716c",
     access: entry.accessRole === "freeBusyReader" ? "freeBusy" : "events",
     kind: person ? "person" : "mine",
+    writable: entry.accessRole === "owner" || entry.accessRole === "writer",
   }
 }
 

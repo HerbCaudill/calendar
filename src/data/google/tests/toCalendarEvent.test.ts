@@ -21,8 +21,8 @@ describe("toCalendarEvent", () => {
       allDay: false,
       conferenceUrl: "https://zoom.us/j/1",
       attendees: [
-        { name: "Leslie Sage", response: "accepted" },
-        { name: "b@example.com", response: "tentative", organizer: true },
+        { name: "Leslie Sage", email: "a@example.com", response: "accepted" },
+        { name: "b@example.com", email: "b@example.com", response: "tentative", organizer: true },
       ],
     })
     expect(event.start).toEqual(new Date(2026, 11, 2, 17))
