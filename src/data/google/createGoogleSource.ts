@@ -97,6 +97,13 @@ export function createGoogleSource(
     await next
   }
 
+  /** Fetch the calendar list from Google and cache it. */
+  const refreshCalendars = async () => {
+    calendars = (await listAllCalendars(api)).map(toCalendar)
+    await cache.set(CALENDARS_KEY, calendars)
+    return calendars
+  }
+
   /** Write, then pull the result back so the cache matches Google. */
   const writeThenSync = async (calendarId: string, write: () => Promise<unknown>) => {
     await write()
@@ -104,16 +111,10 @@ export function createGoogleSource(
   }
 
   return {
+    /** Calendars from memory or the cache, so the first view doesn't wait for Google; sync refreshes them. */
     async listCalendars() {
-      try {
-        const entries = await listAllCalendars(api)
-        calendars = entries.map(toCalendar)
-        await cache.set(CALENDARS_KEY, calendars)
-      } catch (error) {
-        const cached = await cache.get<Calendar[]>(CALENDARS_KEY)
-        if (!cached) throw error
-        calendars = cached
-      }
+      if (!calendars.length)
+        calendars = (await cache.get<Calendar[]>(CALENDARS_KEY)) ?? (await refreshCalendars())
       return calendars
     },
 
@@ -162,6 +163,7 @@ export function createGoogleSource(
     },
 
     async sync() {
+      await refreshCalendars()
       await Promise.all(eventCalendars().map(({ id }) => syncCalendar(id)))
       for (const listener of listeners) listener()
     },

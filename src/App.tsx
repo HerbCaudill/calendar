@@ -30,7 +30,7 @@ export function App(
   const { settings, update, setMode } = useSettings(defaultGroups)
   const { view } = settings
   const { weather, position } = useWeather(settings.showWeather)
-  const session = useGoogleSession(google, store)
+  const session = useGoogleSession(google)
   const [target, setTarget] = useState(() => viewTarget(view, today, false))
   const [leadingDay, setLeadingDay] = useState(target.day)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)

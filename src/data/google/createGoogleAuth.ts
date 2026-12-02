@@ -30,13 +30,20 @@ export function createGoogleAuth() {
     return token!.token
   }
 
+  /** Get a current token, sharing one request between callers that ask at the same time. */
+  const getToken = async () => {
+    if (token && token.expiresAt > Date.now() + 60_000) return token.token
+    pending ??= fetchToken().finally(() => (pending = null))
+    return pending
+  }
+
   return {
     /** Whether Herb is signed in, or "unknown" until the first check. */
     status: () => status,
 
     /** Check the sign-in state. */
     check: () =>
-      fetchToken().then(
+      getToken().then(
         () => {},
         () => {},
       ),
@@ -47,11 +54,7 @@ export function createGoogleAuth() {
     },
 
     /** Get a current access token for an API request. */
-    async getToken() {
-      if (token && token.expiresAt > Date.now() + 60_000) return token.token
-      pending ??= fetchToken().finally(() => (pending = null))
-      return pending
-    },
+    getToken,
 
     /** Listen for sign-in changes; returns an unsubscribe function. */
     subscribe(

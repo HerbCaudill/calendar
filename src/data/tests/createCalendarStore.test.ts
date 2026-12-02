@@ -56,6 +56,16 @@ describe("createCalendarStore", () => {
     expect(store.getSnapshot().busyByDay.get("2026-12-02")?.shane).toHaveLength(1)
   })
 
+  it("shows events before busy times arrive", async () => {
+    const src = source()
+    vi.mocked(src.listBusy).mockReturnValue(new Promise(() => {}))
+    const store = createCalendarStore(src, tasks)
+    void store.ensureDays("2026-11-30", "2026-12-06")
+    await vi.waitFor(() =>
+      expect(store.getSnapshot().eventsByDay.get("2026-12-04")).toHaveLength(1),
+    )
+  })
+
   it("does not fetch weeks it already has", async () => {
     const src = source()
     const store = createCalendarStore(src, tasks)

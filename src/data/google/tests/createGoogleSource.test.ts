@@ -99,6 +99,24 @@ describe("createGoogleSource", () => {
     expect(await second.source.listEvents(DEC_2)).toHaveLength(2)
   })
 
+  it("lists cached calendars without waiting for Google", async () => {
+    const cache = new Map<string, unknown>()
+    await setup(cache).source.listCalendars()
+    const second = setup(cache)
+    second.server.stalled = true
+    expect((await second.source.listCalendars()).map(c => c.name)).toContain("Herb")
+  })
+
+  it("refreshes the calendar list when it syncs", async () => {
+    const cache = new Map<string, unknown>()
+    await setup(cache).source.listCalendars()
+    const second = setup(cache)
+    await second.source.listCalendars()
+    second.server.renamed = true
+    await second.source.sync()
+    expect((await second.source.listCalendars()).map(c => c.name)).toContain("Herb Caudill")
+  })
+
   it("asks Google for free/busy times", async () => {
     const { source } = setup()
     const busy = await source.listBusy(["shane@example.com"], DEC_2)
@@ -117,16 +135,23 @@ const eventCalls = (api: GoogleApi) =>
 
 /** A fake Google with three calendars, one event change queue, and a shared cache. */
 const setup = (cache = new Map<string, unknown>()) => {
-  const server = { changes: [] as GoogleEvent[], expired: false, offline: false }
+  const server = {
+    changes: [] as GoogleEvent[],
+    expired: false,
+    offline: false,
+    stalled: false,
+    renamed: false,
+  }
   const get = vi.fn(async (path: string, params: Record<string, unknown> = {}) => {
     if (server.offline) throw new TypeError("Failed to fetch")
+    if (server.stalled) return new Promise(() => {})
     if (path === "/users/me/calendarList")
       return {
         items: [
           {
             id: "herb@example.com",
             summary: "herb@example.com",
-            summaryOverride: "Herb",
+            summaryOverride: server.renamed ? "Herb Caudill" : "Herb",
             backgroundColor: "#2563eb",
             primary: true,
             accessRole: "owner",

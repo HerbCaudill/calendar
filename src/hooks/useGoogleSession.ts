@@ -1,14 +1,14 @@
-import type { CalendarStore } from "@/data/createCalendarStore"
 import type { GoogleAuth } from "@/data/google/createGoogleAuth"
 import type { GoogleSource } from "@/data/google/createGoogleSource"
 import { useEffect, useSyncExternalStore } from "react"
 
-/** Keep a Google session going: check sign-in, reload once signed in, and sync every minute and on focus. */
+/**
+ * Keep a Google session going: check sign-in, then sync every minute and on focus. Each sync tells
+ * the store to reload, so a view drawn from the cache catches up.
+ */
 export function useGoogleSession(
   /** The Google connection, or undefined when running on fixtures. */
   google: Google | undefined,
-  /** The store to reload after signing in. */
-  store: CalendarStore,
 ) {
   const auth = google?.auth
   const status = useSyncExternalStore(
@@ -17,10 +17,6 @@ export function useGoogleSession(
   )
 
   useEffect(() => void auth?.check(), [auth])
-
-  useEffect(() => {
-    if (status === "signedIn") void store.reload()
-  }, [status, store])
 
   useEffect(() => {
     if (!google || status !== "signedIn") return
