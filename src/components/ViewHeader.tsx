@@ -28,7 +28,7 @@ export function ViewHeader(
             key={direction}
             type="button"
             onClick={() => onStep(direction)}
-            title={`${direction < 0 ? "Previous" : "Next"} ${unit} (${direction < 0 ? "←" : "→"})`}
+            title={`${direction < 0 ? "Previous" : "Next"} ${unit} (${direction < 0 ? "P or ←" : "N or →"})`}
             aria-label={`${direction < 0 ? "Previous" : "Next"} ${unit}`}
             className="rounded-md p-0.5 text-stone-500 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-400"
           >
@@ -70,7 +70,7 @@ export function ViewHeader(
       >
         <IconPlus size={15} />
         New event
-        <Kbd dark>N</Kbd>
+        <Kbd dark>C</Kbd>
       </button>
     </div>
   )
@@ -79,9 +79,9 @@ export function ViewHeader(
 /** Work out the header text from the view and the day at its leading edge. */
 const titles = (view: View, focus: DayKey) => {
   if (view === "week") {
-    // Name the week by its Thursday, which holds the majority of its days.
-    const thursday = addDays(focus, 3)
-    return { title: formatDay(thursday, "monthYear"), subtitle: `Week ${isoWeek(focus)}` }
+    // The middle day puts the title and ISO week number in the week that holds most of the columns.
+    const middle = addDays(focus, 3)
+    return { title: formatDay(middle, "monthYear"), subtitle: `Week ${isoWeek(middle)}` }
   }
   if (view === "day") return { title: formatDay(focus, "long"), subtitle: focus.slice(0, 4) }
   if (view === "month") return { title: formatDay(focus, "monthYear"), subtitle: "" }

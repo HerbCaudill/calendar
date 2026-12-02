@@ -123,11 +123,13 @@ describe("editing", () => {
 
   it("creates an event from the keyboard, at the next hour today", async () => {
     const user = await openAgenda()
-    await user.keyboard("n")
+    const newEvent = screen.getByRole("button", { name: /New event/ })
+    expect(within(newEvent).getByText("C")).toBeInTheDocument()
+    await user.keyboard("c")
     const dialog = screen.getByRole("dialog", { name: "New event" })
-    await user.type(within(dialog).getByLabelText("Title"), "Call Calvin{Enter}")
+    await user.type(within(dialog).getByLabelText("Title"), "Plan a picnic{Enter}")
     expect(
-      await screen.findByRole("button", { name: /11:00–12:00.*Call Calvin/ }),
+      await screen.findByRole("button", { name: /11:00–12:00.*Plan a picnic/ }),
     ).toBeInTheDocument()
   })
 

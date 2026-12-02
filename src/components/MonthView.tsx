@@ -5,7 +5,7 @@ import { useTaskDrop } from "@/hooks/useTaskDrop"
 import type { CalendarStore } from "@/data/createCalendarStore"
 import { addDays, formatDay, formatTime, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { AllDayChip } from "./AllDayChip"
 import { BusyBar } from "./BusyBar"
 import { Dot } from "./Dot"
@@ -15,28 +15,18 @@ import type { ViewProps } from "./types"
 /** Weeks as rows, scrolling endlessly down a week at a time. */
 export function MonthView(
   /** Component props. */
-  { store, data, settings, now, target, onFocusChange }: Props,
+  { store, data, settings, now, target, focus, onFocusChange }: Props,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const { height } = useElementSize(scrollRef)
   const rowHeight = height ? Math.max(MIN_ROW, (height - WEEKDAYS) / 5) : 0
-  // The focus is the second row's Thursday, so it names the month that fills most of the view.
-  const [focus, setFocus] = useState(addDays(target.day, 10))
-  const reportFocus = useCallback(
-    (top: DayKey) => {
-      const day = addDays(top, 10)
-      setFocus(day)
-      onFocusChange(day)
-    },
-    [onFocusChange],
-  )
   const { start, units } = useEndlessScroll({
     scrollRef,
     axis: "y",
     unitPx: rowHeight,
     unitDays: 7,
     target,
-    onFocusChange: reportFocus,
+    onFocusChange,
   })
   const weeks = useMemo(
     () => Array.from({ length: units }, (_, i) => addDays(start, i * 7)),
@@ -58,7 +48,7 @@ export function MonthView(
         className="sticky top-0 z-10 flex border-b border-stone-200 bg-white"
         style={{ paddingLeft: GUTTER, height: WEEKDAYS }}
       >
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(name => (
+        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(name => (
           <div key={name} className="flex-1 px-2.5 py-1.5 text-xs font-medium text-stone-500">
             {name}
           </div>
@@ -198,4 +188,7 @@ const GUTTER = 36
 /** Smallest week row. */
 const MIN_ROW = 110
 
-type Props = ViewProps
+type Props = ViewProps & {
+  /** The day that names the active month. */
+  focus: DayKey
+}

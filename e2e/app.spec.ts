@@ -12,6 +12,24 @@ const open = async (page: Page) => {
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 })
 
+/** Dates across the first visible row of the calendar. */
+const visibleWeek = (scroller: Locator) =>
+  scroller.evaluate(element => {
+    const viewport = element.getBoundingClientRect()
+    return Array.from(element.querySelectorAll("[data-day][aria-label]"))
+      .filter(day => {
+        const { x, y, width, height } = day.getBoundingClientRect()
+        return (
+          x + width / 2 > viewport.left &&
+          x + width / 2 < viewport.right &&
+          y + height / 2 > viewport.top &&
+          y + height / 2 < viewport.bottom
+        )
+      })
+      .slice(0, 7)
+      .map(day => day.getAttribute("data-day"))
+  })
+
 /** Drag from the middle of an element, or from a point inside it, by an offset. */
 const drag = async (
   page: Page,
@@ -32,6 +50,15 @@ const drag = async (
 
 // The fixtures' "now": Wednesday 2 December 2026 at 10:40 in Barcelona.
 const NOW = new Date("2026-12-02T10:40:00+01:00")
+const TODAY_WEEK = [
+  "2026-11-29",
+  "2026-11-30",
+  "2026-12-01",
+  "2026-12-02",
+  "2026-12-03",
+  "2026-12-04",
+  "2026-12-05",
+]
 
 test("keeps the top bar still while the week scrolls", async ({ page }) => {
   await open(page)
@@ -54,6 +81,84 @@ test("pages through weeks with the arrow keys and returns to today", async ({ pa
   await expect(page.getByText("Week 51")).toBeVisible()
   await page.keyboard.press("t")
   await expect(page.getByText("Week 49")).toBeVisible()
+})
+
+test("uses N and P to page by the active view's period", async ({ page }) => {
+  await open(page)
+  await page.keyboard.press("n")
+  await expect(page.getByText("Week 50")).toBeVisible()
+  await page.keyboard.press("p")
+  await expect(page.getByText("Week 49")).toBeVisible()
+
+  await page.keyboard.press("d")
+  await page.keyboard.press("n")
+  await expect(title(page)).toHaveText("Thursday 3 December")
+  await page.keyboard.press("p")
+  await expect(title(page)).toHaveText("Wednesday 2 December")
+
+  await page.keyboard.press("a")
+  const wednesday = page.getByRole("region", { name: "Wednesday 2 December" })
+  await expect(wednesday).toBeInViewport()
+  await page.keyboard.press("n")
+  await expect(page.getByRole("region", { name: "Thursday 3 December" })).toBeInViewport()
+  await expect(wednesday).not.toBeInViewport()
+  await page.keyboard.press("p")
+  await expect(wednesday).toBeInViewport()
+
+  await page.keyboard.press("m")
+  await page.keyboard.press("n")
+  await expect(title(page)).toHaveText("January 2027")
+  await page.keyboard.press("n")
+  await expect(title(page)).toHaveText("February 2027")
+  await page.keyboard.press("p")
+  await expect(title(page)).toHaveText("January 2027")
+})
+
+test("snaps Today and week switches to Sunday through Saturday", async ({ page }) => {
+  await open(page)
+  const scroller = page.getByTestId("week-scroller")
+  const expectTodayWeek = () => expect.poll(() => visibleWeek(scroller)).toEqual(TODAY_WEEK)
+  const scrollTwoDays = () =>
+    scroller.evaluate(element => {
+      const day = element.querySelector("[data-day][aria-label]")!
+      element.scrollLeft += 2 * day.getBoundingClientRect().width
+    })
+  const expectScrolled = () =>
+    expect.poll(async () => (await visibleWeek(scroller))[0]).toBe("2026-12-01")
+
+  await expectTodayWeek()
+  await scrollTwoDays()
+  await expectScrolled()
+  await page.getByRole("button", { name: /Today/ }).click()
+  await expectTodayWeek()
+  await scrollTwoDays()
+  await expectScrolled()
+  await page.keyboard.press("t")
+  await expectTodayWeek()
+
+  await page.keyboard.press("d")
+  await page.getByRole("button", { name: "Thursday 10 December" }).click()
+  await expect(title(page)).toHaveText("Thursday 10 December")
+  await page.keyboard.press("w")
+  await expect
+    .poll(() => visibleWeek(scroller))
+    .toEqual([
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+      "2026-12-12",
+    ])
+})
+
+test("puts the current Sunday–Saturday week at the top of the month", async ({ page }) => {
+  await open(page)
+  await page.keyboard.press("m")
+  const scroller = page.getByTestId("month-scroller")
+  await expect(scroller.getByText("Sun", { exact: true })).toBeInViewport()
+  await expect.poll(() => visibleWeek(scroller)).toEqual(TODAY_WEEK)
 })
 
 test("scrolls endlessly sideways through days", async ({ page }) => {
@@ -124,7 +229,7 @@ test("marks each day's high and low on the weather strips", async ({ page }) => 
 
 test("shades the night and labels Barcelona's sunrise and sunset", async ({ page }) => {
   await open(page)
-  // The week opens on Monday 30 November: sunrise just before 8:00, sunset around 17:20.
+  // The week opens on Sunday 29 November: sunrise just before 8:00, sunset around 17:20.
   await expect(page.getByTitle("Sunrise")).toHaveText(/^7:5\d$/)
   await expect(page.getByTitle("Sunset")).toHaveText(/^17:2\d$/)
 })

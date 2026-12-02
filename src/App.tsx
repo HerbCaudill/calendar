@@ -31,32 +31,35 @@ export function App(
   const { view } = settings
   const { weather, position } = useWeather(settings.showWeather)
   const session = useGoogleSession(google, store)
-  const [focus, setFocus] = useState(today)
-  const [target, setTarget] = useState<ScrollTarget>(() => ({
-    day: alignTo(view, today),
-    smooth: false,
-  }))
+  const [target, setTarget] = useState(() => viewTarget(view, today, false))
+  const [leadingDay, setLeadingDay] = useState(target.day)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // Keep the requested date when its row spans two months. When scrolling, use the middle of the row.
+  const focus =
+    leadingDay === target.day
+      ? target.focus
+      : view === "month"
+        ? addDays(leadingDay, 3)
+        : leadingDay
   // Today when it's on screen, otherwise the focused day.
-  const currentDay =
-    daysBetween(focus, today) >= 0 && daysBetween(focus, today) < spanOf(view) ? today : focus
+  const todayOffset = daysBetween(leadingDay, today)
+  const currentDay = todayOffset >= 0 && todayOffset < spanOf(view) ? today : focus
   const { editing, dialogs } = useEventEditing(store, data.calendars, currentDay, now)
 
-  const goTo = useCallback(
-    (day: DayKey, smooth = true) => setTarget({ day: alignTo(view, day), smooth }),
-    [view],
-  )
+  const goTo = useCallback((day: DayKey) => setTarget(viewTarget(view, day, true)), [view])
   const changeView = (next: View) => {
     if (next === view) return
+    const nextTarget = viewTarget(next, currentDay, false)
     update({ view: next })
-    setTarget({ day: alignTo(next, currentDay), smooth: false })
+    setLeadingDay(nextTarget.day)
+    setTarget(nextTarget)
   }
   const step = (direction: 1 | -1) => {
     if (view === "month") {
       const [year, month] = focus.split("-").map(Number)
       const first = new Date(year, month - 1 + direction, 1)
       goTo(toDayKey(first))
-    } else goTo(addDays(focus, direction * (view === "week" ? 7 : 1)))
+    } else goTo(addDays(leadingDay, direction * (view === "week" ? 7 : 1)))
   }
 
   useHotkeys({
@@ -65,14 +68,16 @@ export function App(
     m: () => changeView("month"),
     a: () => changeView("agenda"),
     t: () => goTo(today),
+    p: () => step(-1),
+    n: () => step(1),
     ArrowLeft: () => step(-1),
     ArrowRight: () => step(1),
     "mod+/": () => setShortcutsOpen(true),
     "?": () => setShortcutsOpen(true),
-    n: () => editing.create(),
+    c: () => editing.create(),
   })
 
-  const viewProps = { store, data, settings, now, target, onFocusChange: setFocus }
+  const viewProps = { store, data, settings, now, target, onFocusChange: setLeadingDay }
   const weekProps = { ...viewProps, weather, position }
   return (
     <EditingContext value={editing}>
@@ -88,7 +93,7 @@ export function App(
             settings={settings}
             hasTasks={store.hasTasks}
             today={today}
-            focus={view === "week" ? addDays(focus, 3) : focus}
+            focus={view === "week" ? addDays(leadingDay, 3) : focus}
             view={view}
             onSelectDay={day => goTo(day)}
             onModeChange={setMode}
@@ -97,7 +102,7 @@ export function App(
           <div className="flex min-w-0 flex-1 flex-col">
             <ViewHeader
               view={view}
-              focus={focus}
+              focus={view === "month" ? focus : leadingDay}
               onToday={() => goTo(today)}
               onStep={step}
               onViewChange={changeView}
@@ -106,7 +111,7 @@ export function App(
             <main className="relative min-h-0 flex-1 overflow-hidden">
               {view === "week" && <WeekView key="week" daysPerView={7} {...weekProps} />}
               {view === "day" && <WeekView key="day" daysPerView={1} {...weekProps} />}
-              {view === "month" && <MonthView {...viewProps} />}
+              {view === "month" && <MonthView {...viewProps} focus={focus} />}
               {view === "agenda" && <AgendaView {...viewProps} />}
             </main>
           </div>
@@ -118,17 +123,22 @@ export function App(
   )
 }
 
-/** Get the day a view puts at its leading edge to show a given day. */
-const alignTo = (view: View, day: DayKey) =>
-  view === "week"
-    ? startOfWeek(day)
-    : // The month view shows the week before, so the day's week is the second row.
-      view === "month"
-      ? addDays(startOfWeek(day), -7)
-      : day
+/** Get the requested date and the leading day that brings it into view. */
+const viewTarget = (
+  /** View to scroll. */
+  view: View,
+  /** Date to bring into view. */
+  focus: DayKey,
+  /** Whether to animate the scroll. */
+  smooth: boolean,
+): ScrollTarget & { focus: DayKey } => ({
+  day: view === "week" || view === "month" ? startOfWeek(focus, 0) : focus,
+  focus,
+  smooth,
+})
 
-/** Days each view shows from its focus day. */
-const spanOf = (view: View) => ({ day: 1, week: 7, month: 21, agenda: 3 })[view]
+/** Days each view shows from its leading edge. */
+const spanOf = (view: View) => ({ day: 1, week: 7, month: 35, agenda: 3 })[view]
 
 type Props = {
   /** Where calendar data comes from. */
