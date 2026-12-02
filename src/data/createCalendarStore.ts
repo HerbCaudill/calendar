@@ -15,8 +15,8 @@ import type {
 export function createCalendarStore(
   /** Where calendars and events come from. */
   source: CalendarSource,
-  /** Where snoozed tasks come from. */
-  taskSource: TaskSource,
+  /** Where snoozed tasks come from; without one, there are none. */
+  taskSource?: TaskSource,
 ) {
   let data: CalendarData = {
     calendars: [],
@@ -48,7 +48,7 @@ export function createCalendarStore(
       freeBusyIds.length
         ? source.listBusy(freeBusyIds, range).catch(() => ({}))
         : Promise.resolve({}),
-      taskSource.listSnoozedTasks(first, addDays(end, -1)),
+      taskSource?.listSnoozedTasks(first, addDays(end, -1)) ?? [],
     ])
     const days = Array.from({ length: weekCount * 7 }, (_, i) => addDays(first, i))
     update({
@@ -103,6 +103,9 @@ export function createCalendarStore(
   return {
     /** Get the current data; a new object after every change. */
     getSnapshot: () => data,
+
+    /** Whether this store shows snoozed tasks at all. */
+    hasTasks: Boolean(taskSource),
 
     /** Listen for changes; returns an unsubscribe function. */
     subscribe(
@@ -185,7 +188,7 @@ export function createCalendarStore(
       if (to) next.set(day, [...to, { ...task, day }])
       update({ tasksByDay: next })
       try {
-        if (!taskSource.snoozeTask) throw new Error("Tasks can't be re-snoozed here")
+        if (!taskSource?.snoozeTask) throw new Error("Tasks can't be re-snoozed here")
         await taskSource.snoozeTask(task, day)
       } catch (error) {
         update({

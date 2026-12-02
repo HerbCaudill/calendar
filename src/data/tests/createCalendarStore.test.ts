@@ -170,3 +170,12 @@ describe("createCalendarStore offline", () => {
     expect(store.getSnapshot().eventsByDay.get("2026-12-04")).toHaveLength(1)
   })
 })
+
+describe("createCalendarStore without tasks", () => {
+  it("loads events and says there are no tasks to show", async () => {
+    const store = createCalendarStore(source())
+    await store.ensureDays("2026-11-30", "2026-12-06")
+    expect(store.hasTasks).toBe(false)
+    expect(store.getSnapshot().eventsByDay.get("2026-12-04")).toHaveLength(1)
+  })
+})

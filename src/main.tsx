@@ -8,7 +8,6 @@ import { createCalendarStore } from "./data/createCalendarStore"
 import { createFixtureSource } from "./data/fixtures/createFixtureSource"
 import { fixtureData } from "./data/fixtures/fixtureData"
 import { connectGoogle } from "./data/google/connectGoogle"
-import { createTasksApiSource } from "./data/tasks/createTasksApiSource"
 import { preventPageZoom } from "./lib/preventPageZoom"
 
 preventPageZoom()
@@ -19,7 +18,8 @@ const useFixtures = !clientId || new URLSearchParams(location.search).has("fixtu
 const fixtures = createFixtureSource()
 const google = useFixtures ? undefined : connectGoogle()
 const store = google
-  ? createCalendarStore(google.source, createTasksApiSource())
+  ? // Snoozed tasks are off with Google until the calendar can reach the tasks app without a local server.
+    createCalendarStore(google.source)
   : createCalendarStore(fixtures, fixtures)
 
 createRoot(document.getElementById("root")!).render(

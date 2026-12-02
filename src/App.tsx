@@ -86,6 +86,7 @@ export function App(
           <Sidebar
             data={data}
             settings={settings}
+            hasTasks={store.hasTasks}
             today={today}
             focus={view === "week" ? addDays(focus, 3) : focus}
             view={view}

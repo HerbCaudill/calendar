@@ -13,7 +13,17 @@ import { ModeSwitch } from "./ModeSwitch"
 /** The sidebar: a mini month, calendars and groups with display modes, and layers. */
 export function Sidebar(
   /** Component props. */
-  { data, settings, today, focus, view, onSelectDay, onModeChange, onSettingsChange }: Props,
+  {
+    data,
+    settings,
+    hasTasks,
+    today,
+    focus,
+    view,
+    onSelectDay,
+    onModeChange,
+    onSettingsChange,
+  }: Props,
 ) {
   const calendars = data.calendars.filter(c => c.kind === "mine")
   const people = data.calendars.filter(c => c.kind === "person")
@@ -92,12 +102,14 @@ export function Sidebar(
       </Section>
 
       <Section title="Layers">
-        <LayerSwitch
-          icon={<IconCircle size={14} className="text-stone-400" />}
-          name="Snoozed tasks"
-          on={settings.showTasks}
-          onChange={showTasks => onSettingsChange({ showTasks })}
-        />
+        {hasTasks && (
+          <LayerSwitch
+            icon={<IconCircle size={14} className="text-stone-400" />}
+            name="Snoozed tasks"
+            on={settings.showTasks}
+            onChange={showTasks => onSettingsChange({ showTasks })}
+          />
+        )}
         <LayerSwitch
           icon={<IconCloud size={14} className="text-stone-400" />}
           name="Weather"
@@ -226,6 +238,8 @@ type Props = {
   data: CalendarData
   /** Display settings. */
   settings: Settings
+  /** Whether there are snoozed tasks to show. */
+  hasTasks: boolean
   /** Today. */
   today: DayKey
   /** The main view's focus day. */
