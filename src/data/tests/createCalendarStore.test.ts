@@ -72,3 +72,19 @@ describe("createCalendarStore", () => {
     expect(listener).toHaveBeenCalled()
   })
 })
+
+describe("createCalendarStore with background sync", () => {
+  it("reloads the weeks it has when the source reports changes", async () => {
+    let notify = () => {}
+    const src = {
+      ...source(),
+      subscribe: (listener: () => void) => ((notify = listener), () => {}),
+    }
+    const store = createCalendarStore(src, tasks)
+    await store.ensureDays("2026-12-01", "2026-12-02")
+    vi.mocked(src.listEvents).mockResolvedValueOnce([])
+    notify()
+    await vi.waitFor(() => expect(store.getSnapshot().eventsByDay.get("2026-12-04")).toEqual([]))
+    expect(src.listEvents).toHaveBeenCalledTimes(2)
+  })
+})

@@ -51,6 +51,10 @@ export type CalendarEvent = {
   conferenceUrl?: string
   /** Guests and their responses. */
   attendees?: Attendee[]
+  /** Whether the event leaves its time free, so it doesn't count as busy. */
+  transparent?: boolean
+  /** The recurring series this is an occurrence of. */
+  recurringEventId?: string
 }
 
 /** A guest on an event. */
@@ -61,6 +65,8 @@ export type Attendee = {
   response: "accepted" | "declined" | "tentative" | "needsAction"
   /** Whether this guest organized the event. */
   organizer?: boolean
+  /** Whether this guest is Herb. */
+  self?: boolean
 }
 
 /** A span of time. */
@@ -99,6 +105,11 @@ export type CalendarSource = {
     /** The time span to read. */
     range: Interval,
   ): Promise<Record<string, Interval[]>>
+  /** Listen for changes found by background sync; returns an unsubscribe function. */
+  subscribe?(
+    /** Called after data changes. */
+    listener: () => void,
+  ): () => void
 }
 
 /** Where snoozed tasks come from. */

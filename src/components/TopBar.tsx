@@ -1,10 +1,11 @@
-import { IconCalendar, IconKeyboard } from "@tabler/icons-react"
+import { cn } from "@/lib/utils"
+import { IconBrandGoogle, IconCalendar, IconKeyboard } from "@tabler/icons-react"
 import { Kbd } from "./Kbd"
 
-/** The immobile top bar. */
+/** The immobile top bar, with the Google connection's state. */
 export function TopBar(
   /** Component props. */
-  { onShowShortcuts }: Props,
+  { onShowShortcuts, account, error }: Props,
 ) {
   return (
     <header className="app-header h-[50px] gap-3 border-stone-200 px-4 py-0">
@@ -13,6 +14,24 @@ export function TopBar(
       </span>
       <span className="text-sm font-semibold">Calendar</span>
       <span className="flex-1" />
+      {account && !account.signedIn && (
+        <button
+          type="button"
+          onClick={account.onSignIn}
+          className="flex items-center gap-1.5 rounded-lg bg-stone-900 px-2.5 py-1 text-[13px] font-medium text-white hover:bg-stone-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stone-400"
+        >
+          <IconBrandGoogle size={14} />
+          Sign in with Google
+        </button>
+      )}
+      {account?.signedIn && (
+        <span
+          role="status"
+          title={error ? `Couldn't load: ${error}` : "Connected to Google Calendar"}
+          aria-label={error ? "Sync problem" : "Connected"}
+          className={cn("size-2 rounded-full", error ? "bg-red-500" : "bg-stone-400")}
+        />
+      )}
       <button
         type="button"
         onClick={onShowShortcuts}
@@ -30,4 +49,13 @@ export function TopBar(
 type Props = {
   /** Open the keyboard reference. */
   onShowShortcuts: () => void
+  /** The Google account's state; absent on fixtures. */
+  account?: {
+    /** Whether there's a usable token. */
+    signedIn: boolean
+    /** Start signing in, from a click. */
+    onSignIn: () => void
+  }
+  /** Why loading last failed, if it did. */
+  error?: string
 }

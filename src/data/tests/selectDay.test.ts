@@ -103,3 +103,15 @@ describe("selectDay", () => {
     expect(selectDay(data, DAY, settings({}, false)).tasks).toHaveLength(0)
   })
 })
+
+describe("selectDay busy times", () => {
+  it("leaves out events that don't block time", () => {
+    const free = { ...event("lunch", "herb", 13, 14), transparent: true }
+    const withFree = {
+      ...data,
+      eventsByDay: new Map([[DAY, [free, event("review", "herb", 17, 18)]]]),
+    }
+    const shown = selectDay(withFree, DAY, settings({ herb: "busy", team: "hidden" }))
+    expect(shown.stripes[0].intervals).toEqual([{ start: at(17), end: at(18) }])
+  })
+})

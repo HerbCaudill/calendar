@@ -46,6 +46,28 @@ export function createCalendarStore(
     })
   }
 
+  /** Load runs of weeks; record a failure and forget those weeks so they're tried again. */
+  const load = (weeks: DayKey[]) =>
+    Promise.all(
+      runsOf(weeks).map(run =>
+        loadWeeks(run[0], run.length).then(
+          () => data.error && update({ error: undefined }),
+          (error: unknown) => {
+            for (const week of run) requested.delete(week)
+            update({ error: error instanceof Error ? error.message : String(error) })
+          },
+        ),
+      ),
+    )
+
+  /** Reload the calendar list and every week loaded so far. */
+  const reload = async () => {
+    calendarsLoaded = undefined
+    await load([...requested].sort())
+  }
+
+  source.subscribe?.(() => void reload())
+
   return {
     /** Get the current data; a new object after every change. */
     getSnapshot: () => data,
@@ -72,8 +94,11 @@ export function createCalendarStore(
         week => !requested.has(week),
       )
       for (const week of missing) requested.add(week)
-      await Promise.all(runsOf(missing).map(run => loadWeeks(run[0], run.length)))
+      await load(missing)
     },
+
+    /** Reload everything loaded so far, such as after signing in. */
+    reload,
   }
 }
 

@@ -11,4 +11,6 @@ export type CalendarData = {
   busyByDay: Map<DayKey, Record<string, Interval[]>>
   /** Tasks snoozed until each day. */
   tasksByDay: Map<DayKey, SnoozedTask[]>
+  /** Why the last load failed, until one succeeds. */
+  error?: string
 }

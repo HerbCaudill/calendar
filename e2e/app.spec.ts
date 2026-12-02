@@ -6,7 +6,7 @@ const open = async (page: Page) => {
   await page.route("https://api.open-meteo.com/**", route =>
     route.fulfill({ json: openMeteoFixture(), headers: { "access-control-allow-origin": "*" } }),
   )
-  await page.goto("/")
+  await page.goto("/?fixtures")
   await expect(page.getByLabel("Calendar design review, 17:00–18:00")).toBeVisible()
 }
 

@@ -1,0 +1,183 @@
+import { describe, expect, it, vi } from "vitest"
+import { createGoogleSource } from "../createGoogleSource"
+import { GoogleApiError } from "../GoogleApiError"
+import type { GoogleApi } from "../createGoogleApi"
+import type { GoogleEvent } from "../types"
+
+describe("createGoogleSource", () => {
+  it("lists calendars, telling Herb's own from other people's", async () => {
+    const { source } = setup()
+    expect(await source.listCalendars()).toEqual([
+      { id: "herb@example.com", name: "Herb", color: "#2563eb", access: "events", kind: "mine" },
+      {
+        id: "es.spain#holiday@group.v.calendar.google.com",
+        name: "Holidays in Spain",
+        color: "#d97706",
+        access: "events",
+        kind: "mine",
+      },
+      {
+        id: "leslie@example.com",
+        name: "Leslie",
+        color: "#7c3aed",
+        access: "events",
+        kind: "person",
+      },
+      {
+        id: "shane@example.com",
+        name: "Shane",
+        color: "#7c3aed",
+        access: "freeBusy",
+        kind: "person",
+      },
+    ])
+  })
+
+  it("syncs each calendar once and serves events in a range from the cache", async () => {
+    const { source, api } = setup()
+    await source.listCalendars()
+    const first = await source.listEvents(DEC_2)
+    const second = await source.listEvents(DEC_2)
+    expect(first.map(e => e.title)).toEqual(["Review", "Standup"])
+    expect(second).toHaveLength(2)
+    // Three calendars with event access, each read once, Herb's in two pages; Shane's isn't read.
+    expect(eventCalls(api)).toHaveLength(4)
+  })
+
+  it("applies incremental changes from the sync token and tells subscribers", async () => {
+    const { source, api, server } = setup()
+    await source.listCalendars()
+    await source.listEvents(DEC_2)
+    const listener = vi.fn()
+    source.subscribe!(listener)
+    server.changes = [
+      { ...review, summary: "Design review" },
+      { id: "review-old", status: "cancelled" },
+    ]
+    await source.sync()
+    expect(eventCalls(api).at(-3)?.[1]).toMatchObject({ syncToken: "token-1" })
+    expect((await source.listEvents(DEC_2)).map(e => e.title)).toEqual(["Design review", "Standup"])
+    expect(listener).toHaveBeenCalled()
+  })
+
+  it("starts over when Google says the sync token has expired", async () => {
+    const { source, api, server } = setup()
+    await source.listCalendars()
+    await source.listEvents(DEC_2)
+    server.expired = true
+    await source.sync()
+    const herbCalls = eventCalls(api).filter(([path]) => path.includes("herb%40example.com"))
+    expect(herbCalls.at(-1)?.[1]).not.toHaveProperty("syncToken")
+  })
+
+  it("serves cached events before syncing again", async () => {
+    const cache = new Map<string, unknown>()
+    const first = setup(cache)
+    await first.source.listCalendars()
+    await first.source.listEvents(DEC_2)
+    const second = setup(cache)
+    second.server.offline = true
+    expect((await second.source.listCalendars()).map(c => c.name)).toContain("Herb")
+    expect(await second.source.listEvents(DEC_2)).toHaveLength(2)
+  })
+
+  it("asks Google for free/busy times", async () => {
+    const { source } = setup()
+    const busy = await source.listBusy(["shane@example.com"], DEC_2)
+    expect(busy["shane@example.com"]).toEqual([
+      { start: new Date("2026-12-02T15:00:00+01:00"), end: new Date("2026-12-02T16:15:00+01:00") },
+    ])
+  })
+})
+
+/** Calls to an events list. */
+const eventCalls = (api: GoogleApi) =>
+  vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith("/events")) as [
+    string,
+    Record<string, unknown>,
+  ][]
+
+/** A fake Google with three calendars, one event change queue, and a shared cache. */
+const setup = (cache = new Map<string, unknown>()) => {
+  const server = { changes: [] as GoogleEvent[], expired: false, offline: false }
+  const get = vi.fn(async (path: string, params: Record<string, unknown> = {}) => {
+    if (server.offline) throw new TypeError("Failed to fetch")
+    if (path === "/users/me/calendarList")
+      return {
+        items: [
+          {
+            id: "herb@example.com",
+            summary: "herb@example.com",
+            summaryOverride: "Herb",
+            backgroundColor: "#2563eb",
+            primary: true,
+            accessRole: "owner",
+          },
+          {
+            id: "es.spain#holiday@group.v.calendar.google.com",
+            summary: "Holidays in Spain",
+            backgroundColor: "#d97706",
+            accessRole: "reader",
+          },
+          {
+            id: "leslie@example.com",
+            summary: "leslie@example.com",
+            backgroundColor: "#7c3aed",
+            accessRole: "reader",
+          },
+          {
+            id: "shane@example.com",
+            summary: "shane@example.com",
+            backgroundColor: "#7c3aed",
+            accessRole: "freeBusyReader",
+          },
+        ],
+      }
+    const isHerb = path.includes("herb%40example.com")
+    if (params.syncToken) {
+      if (server.expired) throw new GoogleApiError(410, "Sync token is no longer valid")
+      return { items: isHerb ? server.changes : [], nextSyncToken: "token-2" }
+    }
+    // Herb's calendar comes back in two pages.
+    if (isHerb && !params.pageToken) return { items: [review, yesterday], nextPageToken: "page-2" }
+    if (isHerb) return { items: [], nextSyncToken: "token-1" }
+    return { items: path.includes("leslie") ? [standup] : [], nextSyncToken: "token-1" }
+  })
+  const post = vi.fn(async () => ({
+    calendars: {
+      "shane@example.com": {
+        busy: [{ start: "2026-12-02T15:00:00+01:00", end: "2026-12-02T16:15:00+01:00" }],
+      },
+    },
+  }))
+  const api = { get, post, patch: vi.fn(), delete: vi.fn() } as unknown as GoogleApi
+  const store = {
+    get: async <T>(key: string) => cache.get(key) as T | undefined,
+    set: async (key: string, value: unknown) => void cache.set(key, structuredClone(value)),
+  }
+  const source = createGoogleSource({ api, cache: store, now: () => new Date(2026, 11, 2, 10, 40) })
+  return { source, api, server }
+}
+
+const DEC_2 = { start: new Date(2026, 11, 2), end: new Date(2026, 11, 3) }
+
+const review: GoogleEvent = {
+  id: "review",
+  summary: "Review",
+  start: { dateTime: "2026-12-02T12:00:00+01:00" },
+  end: { dateTime: "2026-12-02T13:00:00+01:00" },
+}
+
+const standup: GoogleEvent = {
+  id: "standup",
+  summary: "Standup",
+  start: { dateTime: "2026-12-02T16:00:00+01:00" },
+  end: { dateTime: "2026-12-02T16:15:00+01:00" },
+}
+
+const yesterday: GoogleEvent = {
+  id: "review-old",
+  summary: "Old review",
+  start: { dateTime: "2026-12-01T12:00:00+01:00" },
+  end: { dateTime: "2026-12-01T13:00:00+01:00" },
+}

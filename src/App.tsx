@@ -9,6 +9,7 @@ import type { CalendarStore } from "@/data/createCalendarStore"
 import type { Group } from "@/data/types"
 import { useCalendarData } from "@/hooks/useCalendarData"
 import type { ScrollTarget } from "@/hooks/useEndlessScroll"
+import { useGoogleSession, type Google } from "@/hooks/useGoogleSession"
 import { useHotkeys } from "@/hooks/useHotkeys"
 import { useNow } from "@/hooks/useNow"
 import { useSettings, type View } from "@/hooks/useSettings"
@@ -19,7 +20,7 @@ import { useCallback, useState } from "react"
 /** The calendar: a fixed top bar, a sidebar, and the current view. */
 export function App(
   /** Component props. */
-  { store, defaultGroups }: Props,
+  { store, defaultGroups, google }: Props,
 ) {
   const now = useNow()
   const today = toDayKey(now)
@@ -27,6 +28,7 @@ export function App(
   const { settings, update, setMode } = useSettings(defaultGroups)
   const { view } = settings
   const { weather, position } = useWeather(settings.showWeather)
+  const session = useGoogleSession(google, store)
   const [focus, setFocus] = useState(today)
   const [target, setTarget] = useState<ScrollTarget>(() => ({
     day: alignTo(view, today),
@@ -70,7 +72,11 @@ export function App(
   const weekProps = { ...viewProps, weather, position }
   return (
     <div className="app-shell">
-      <TopBar onShowShortcuts={() => setShortcutsOpen(true)} />
+      <TopBar
+        onShowShortcuts={() => setShortcutsOpen(true)}
+        account={google ? { signedIn: session.signedIn, onSignIn: session.signIn } : undefined}
+        error={data.error}
+      />
       <div className="flex min-h-0 flex-1">
         <Sidebar
           data={data}
@@ -120,4 +126,6 @@ type Props = {
   store: CalendarStore
   /** Groups to start with before Herb defines his own. */
   defaultGroups: Group[]
+  /** The Google connection; absent when running on fixtures. */
+  google?: Google
 }

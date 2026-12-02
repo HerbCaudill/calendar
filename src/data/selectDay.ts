@@ -57,7 +57,7 @@ export function selectDay(
   const busyTimes = (calendar: Calendar): Interval[] =>
     calendar.access === "freeBusy"
       ? (busy[calendar.id] ?? [])
-      : events.filter(e => e.calendarId === calendar.id && !e.allDay)
+      : events.filter(e => e.calendarId === calendar.id && !e.allDay && !e.transparent)
 
   for (const calendar of data.calendars.filter(c => c.kind === "mine")) {
     const mode = modeOf(calendar.id)
