@@ -1,14 +1,17 @@
-import { defineConfig } from "vite"
+import { defineConfig, loadEnv } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 import { VitePWA } from "vite-plugin-pwa"
 import path from "path"
+import { apiPlugin } from "./server/apiPlugin.ts"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     port: 5179,
   },
   plugins: [
+    // The local API needs every variable, including secrets without the VITE_ prefix.
+    apiPlugin(loadEnv(mode, import.meta.dirname, "")),
     react(),
     tailwindcss(),
     VitePWA({
@@ -42,4 +45,4 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
-})
+}))

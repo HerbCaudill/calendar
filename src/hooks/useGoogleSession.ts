@@ -3,7 +3,7 @@ import type { GoogleAuth } from "@/data/google/createGoogleAuth"
 import type { GoogleSource } from "@/data/google/createGoogleSource"
 import { useEffect, useSyncExternalStore } from "react"
 
-/** Keep a Google session going: reload after sign-in, sync every minute and on focus, renew tokens on interaction. */
+/** Keep a Google session going: check sign-in, reload once signed in, and sync every minute and on focus. */
 export function useGoogleSession(
   /** The Google connection, or undefined when running on fixtures. */
   google: Google | undefined,
@@ -11,17 +11,19 @@ export function useGoogleSession(
   store: CalendarStore,
 ) {
   const auth = google?.auth
-  const signedIn = useSyncExternalStore(
+  const status = useSyncExternalStore(
     listener => auth?.subscribe(listener) ?? (() => {}),
-    () => auth?.isSignedIn() ?? false,
+    () => auth?.status() ?? "unknown",
   )
 
-  useEffect(() => {
-    if (signedIn) void store.reload()
-  }, [signedIn, store])
+  useEffect(() => void auth?.check(), [auth])
 
   useEffect(() => {
-    if (!google || !signedIn) return
+    if (status === "signedIn") void store.reload()
+  }, [status, store])
+
+  useEffect(() => {
+    if (!google || status !== "signedIn") return
     const sync = () => void google.source.sync().catch(() => {})
     const timer = setInterval(sync, 60_000)
     window.addEventListener("focus", sync)
@@ -29,21 +31,9 @@ export function useGoogleSession(
       clearInterval(timer)
       window.removeEventListener("focus", sync)
     }
-  }, [google, signedIn])
+  }, [google, status])
 
-  // Browsers allow Google's popup only during a click or key press.
-  useEffect(() => {
-    if (!auth) return
-    const renew = () => auth.renewIfDue()
-    window.addEventListener("pointerdown", renew, true)
-    window.addEventListener("keydown", renew, true)
-    return () => {
-      window.removeEventListener("pointerdown", renew, true)
-      window.removeEventListener("keydown", renew, true)
-    }
-  }, [auth])
-
-  return { signedIn, signIn: () => auth?.signIn().catch(() => {}) }
+  return { status, signIn: () => auth?.signIn() }
 }
 
 /** The Google connection. */

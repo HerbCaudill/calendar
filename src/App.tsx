@@ -79,7 +79,7 @@ export function App(
       <div className="app-shell">
         <TopBar
           onShowShortcuts={() => setShortcutsOpen(true)}
-          account={google ? { signedIn: session.signedIn, onSignIn: session.signIn } : undefined}
+          account={google ? { status: session.status, onSignIn: session.signIn } : undefined}
           error={data.error}
         />
         <div className="flex min-h-0 flex-1">

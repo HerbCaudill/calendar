@@ -14,7 +14,7 @@ export function TopBar(
       </span>
       <span className="text-sm font-semibold">Calendar</span>
       <span className="flex-1" />
-      {account && !account.signedIn && (
+      {account?.status === "signedOut" && (
         <button
           type="button"
           onClick={account.onSignIn}
@@ -24,7 +24,7 @@ export function TopBar(
           Sign in with Google
         </button>
       )}
-      {account?.signedIn && (
+      {account?.status === "signedIn" && (
         <span
           role="status"
           title={error ? `Couldn't load: ${error}` : "Connected to Google Calendar"}
@@ -51,9 +51,9 @@ type Props = {
   onShowShortcuts: () => void
   /** The Google account's state; absent on fixtures. */
   account?: {
-    /** Whether there's a usable token. */
-    signedIn: boolean
-    /** Start signing in, from a click. */
+    /** Whether Herb is signed in, or "unknown" until checked. */
+    status: "unknown" | "signedIn" | "signedOut"
+    /** Go to Google to sign in. */
     onSignIn: () => void
   }
   /** Why loading last failed, if it did. */

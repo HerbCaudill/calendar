@@ -6,7 +6,12 @@ Herb's personal desktop calendar: a browser client for the Google Calendar API, 
 
 Use pnpm. `pnpm dev` starts the app. Before finishing a change, run `pnpm typecheck`, `pnpm test run`, `pnpm lint` and `pnpm format`. Run `pnpm test:pw` for browser behavior and `pnpm build` for build or PWA changes; `pnpm test:all` runs everything.
 
-The app reads Google Calendar when `VITE_GOOGLE_CLIENT_ID` is set in `.env` (a web OAuth client in Herb's personal Google Cloud project, with http://localhost:5179 as an authorized origin) and shows the mockups' fictional week otherwise, or whenever the URL has `?fixtures`. Browser tests always use `?fixtures` and stub Open-Meteo, which supplies hourly weather without a key.
+The app reads Google Calendar when `VITE_GOOGLE_CLIENT_ID` is set in `.env` and shows the mockups' fictional week otherwise, or whenever the URL has `?fixtures`. Browser tests always use `?fixtures` and stub Open-Meteo, which supplies hourly weather without a key.
+
+`pnpm dev` also serves a small local API from `server/` through a Vite plugin, so it stays one command:
+
+- `/api/google/*` signs in to Google with the authorization-code flow. The web OAuth client is in Herb's personal Google Cloud project, with http://localhost:5179 as an authorized origin and http://localhost:5179/api/google/callback as a redirect URI. Its secret goes in a git-ignored `.env.local` as `GOOGLE_CLIENT_SECRET`, and the refresh token is kept in `~/.local/state/calendar/google-token.json`.
+- `/api/tasks/*` reads and re-snoozes snoozed tasks through the managed `tasks` CLI, which must be installed on the machine (see the `tasks` skill).
 
 Keep the Google Calendar, weather and tasks data layer separate from the UI, so a later mobile app can reuse it. Use IBM Plex fonts, Tabler icons and the tasks app's monochrome stone palette. Follow the shared `code-style`, `app-design` and `mobile-pwa` skills.
 

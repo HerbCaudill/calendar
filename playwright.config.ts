@@ -9,7 +9,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:5179",
+    baseURL: "http://localhost:5199",
     trace: "on-first-retry",
     // The fixtures describe a week in Barcelona.
     timezoneId: "Europe/Madrid",
@@ -23,8 +23,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev --host 127.0.0.1 --port 5179 --strictPort",
-    url: "http://localhost:5179",
+    // Its own port, so tests run while pnpm dev is serving 5179.
+    command: "pnpm vite --host 127.0.0.1 --port 5199 --strictPort --bypass-lock",
+    url: "http://localhost:5199",
     reuseExistingServer: false,
   },
 })
