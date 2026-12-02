@@ -25,6 +25,8 @@ export function useGoogleSession(
   useEffect(() => {
     if (!google || status !== "signedIn") return
     const sync = () => void google.source.sync().catch(() => {})
+    // Catch up straight away; the cache may be from days ago.
+    sync()
     const timer = setInterval(sync, 60_000)
     window.addEventListener("focus", sync)
     return () => {

@@ -44,7 +44,10 @@ export function createCalendarStore(
     const freeBusyIds = data.calendars.filter(c => c.access === "freeBusy").map(c => c.id)
     const [events, busy, tasks] = await Promise.all([
       source.listEvents(range),
-      freeBusyIds.length ? source.listBusy(freeBusyIds, range) : Promise.resolve({}),
+      // Busy blocks are extra; without them, say offline, the week still shows its events.
+      freeBusyIds.length
+        ? source.listBusy(freeBusyIds, range).catch(() => ({}))
+        : Promise.resolve({}),
       taskSource.listSnoozedTasks(first, addDays(end, -1)),
     ])
     const days = Array.from({ length: weekCount * 7 }, (_, i) => addDays(first, i))

@@ -160,3 +160,13 @@ describe("createCalendarStore snoozed tasks", () => {
     expect(snoozeTask).toHaveBeenCalledWith(task, "2026-12-04")
   })
 })
+
+describe("createCalendarStore offline", () => {
+  it("still shows events when free/busy times can't be fetched", async () => {
+    const src = source()
+    vi.mocked(src.listBusy).mockRejectedValue(new TypeError("Failed to fetch"))
+    const store = createCalendarStore(src, tasks)
+    await store.ensureDays("2026-11-30", "2026-12-06")
+    expect(store.getSnapshot().eventsByDay.get("2026-12-04")).toHaveLength(1)
+  })
+})
