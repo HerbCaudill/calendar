@@ -42,3 +42,4 @@ playwright-report
 
 # Service worker that vite-plugin-pwa generates for pnpm dev
 dev-dist
+.vercel
