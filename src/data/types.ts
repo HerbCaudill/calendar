@@ -1,0 +1,113 @@
+import type { DayKey } from "@/lib/dates"
+
+/** A Google calendar, either one of Herb's or another person's that he can see. */
+export type Calendar = {
+  /** Google's calendar ID. */
+  id: string
+  /** Display name. */
+  name: string
+  /** Hex color for dots and stripes. */
+  color: string
+  /** Whether Herb sees events or only free/busy times. */
+  access: "events" | "freeBusy"
+  /** Herb's own and subscribed calendars are listed; other people's appear through groups. */
+  kind: "mine" | "person"
+}
+
+/** A user-defined synthetic calendar made of other people's calendars. */
+export type Group = {
+  /** Local ID. */
+  id: string
+  /** Display name, such as "Family". */
+  name: string
+  /** Hex color for dots and stripes. */
+  color: string
+  /** Member calendar IDs. */
+  calendarIds: string[]
+}
+
+/** How a calendar or group appears: not at all, as a merged busy stripe, or as its events. */
+export type DisplayMode = "hidden" | "busy" | "detailed"
+
+/** A single, already-expanded calendar event. */
+export type CalendarEvent = {
+  /** Event ID, shared across attendees' calendars. */
+  id: string
+  /** The calendar it was read from. */
+  calendarId: string
+  /** Title. */
+  title: string
+  /** Start; local midnight for all-day events. */
+  start: Date
+  /** Exclusive end; local midnight of the following day for all-day events. */
+  end: Date
+  /** Whether the event covers whole days. */
+  allDay: boolean
+  /** Where it happens. */
+  location?: string
+  /** Notes, as plain text. */
+  description?: string
+  /** Video call link. */
+  conferenceUrl?: string
+  /** Guests and their responses. */
+  attendees?: Attendee[]
+}
+
+/** A guest on an event. */
+export type Attendee = {
+  /** Display name. */
+  name: string
+  /** RSVP state. */
+  response: "accepted" | "declined" | "tentative" | "needsAction"
+  /** Whether this guest organized the event. */
+  organizer?: boolean
+}
+
+/** A span of time. */
+export type Interval = {
+  /** Start. */
+  start: Date
+  /** Exclusive end. */
+  end: Date
+}
+
+/** A task from the tasks app, snoozed until a day. */
+export type SnoozedTask = {
+  /** Task ID in the tasks app. */
+  id: string
+  /** Title. */
+  title: string
+  /** The day it comes back. */
+  day: DayKey
+  /** The day it was snoozed. */
+  snoozedOn: DayKey
+}
+
+/** Where calendar data comes from: fixtures now, Google later. */
+export type CalendarSource = {
+  /** List every calendar Herb can see. */
+  listCalendars(): Promise<Calendar[]>
+  /** List expanded events from all calendars with event access. */
+  listEvents(
+    /** The time span to read. */
+    range: Interval,
+  ): Promise<CalendarEvent[]>
+  /** List busy times of calendars that share only free/busy, keyed by calendar ID. */
+  listBusy(
+    /** Calendars to ask about. */
+    calendarIds: string[],
+    /** The time span to read. */
+    range: Interval,
+  ): Promise<Record<string, Interval[]>>
+}
+
+/** Where snoozed tasks come from. */
+export type TaskSource = {
+  /** List tasks snoozed until a day in the range. */
+  listSnoozedTasks(
+    /** First day. */
+    start: DayKey,
+    /** Last day, inclusive. */
+    end: DayKey,
+  ): Promise<SnoozedTask[]>
+}

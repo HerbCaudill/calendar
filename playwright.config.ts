@@ -11,19 +11,15 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5179",
     trace: "on-first-retry",
+    // The fixtures describe a week in Barcelona.
+    timezoneId: "Europe/Madrid",
+    locale: "en-GB",
   },
+  // Desktop only for now: Herb decided the phone needs its own UI.
   projects: [
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
-      name: "mobile-chromium",
-      use: { ...devices["Pixel 7"] },
-    },
-    {
-      name: "mobile-webkit",
-      use: { ...devices["iPhone 13"] },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 840 } },
     },
   ],
   webServer: {

@@ -54,3 +54,10 @@ body {
     font-size: 16px;
   }
 }
+
+/* Desktop shortcut hints have no use on touch screens. */
+@media (pointer: coarse) {
+  .hide-on-touch {
+    display: none !important;
+  }
+}

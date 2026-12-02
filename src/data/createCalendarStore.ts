@@ -1,0 +1,134 @@
+import { addDays, atHour, daysBetween, startOfWeek, toDayKey, type DayKey } from "@/lib/dates"
+import type { CalendarData } from "./CalendarData"
+import type { CalendarEvent, CalendarSource, Interval, SnoozedTask, TaskSource } from "./types"
+
+/** Create a store that loads calendar data a week at a time and indexes it by day. */
+export function createCalendarStore(
+  /** Where calendars and events come from. */
+  source: CalendarSource,
+  /** Where snoozed tasks come from. */
+  taskSource: TaskSource,
+) {
+  let data: CalendarData = {
+    calendars: [],
+    eventsByDay: new Map(),
+    busyByDay: new Map(),
+    tasksByDay: new Map(),
+  }
+  const listeners = new Set<() => void>()
+  const requested = new Set<DayKey>()
+  let calendarsLoaded: Promise<void> | undefined
+
+  const update = (next: Partial<CalendarData>) => {
+    data = { ...data, ...next }
+    for (const listener of listeners) listener()
+  }
+
+  const loadCalendars = () =>
+    (calendarsLoaded ??= source.listCalendars().then(calendars => update({ calendars })))
+
+  /** Load one run of consecutive missing weeks. */
+  const loadWeeks = async (first: DayKey, weekCount: number) => {
+    await loadCalendars()
+    const end = addDays(first, weekCount * 7)
+    const range = { start: atHour(first, 0), end: atHour(end, 0) }
+    const freeBusyIds = data.calendars.filter(c => c.access === "freeBusy").map(c => c.id)
+    const [events, busy, tasks] = await Promise.all([
+      source.listEvents(range),
+      freeBusyIds.length ? source.listBusy(freeBusyIds, range) : Promise.resolve({}),
+      taskSource.listSnoozedTasks(first, addDays(end, -1)),
+    ])
+    const days = Array.from({ length: weekCount * 7 }, (_, i) => addDays(first, i))
+    update({
+      eventsByDay: indexEvents(data.eventsByDay, days, events),
+      busyByDay: indexBusy(data.busyByDay, days, busy),
+      tasksByDay: indexTasks(data.tasksByDay, days, tasks),
+    })
+  }
+
+  return {
+    /** Get the current data; a new object after every change. */
+    getSnapshot: () => data,
+
+    /** Listen for changes; returns an unsubscribe function. */
+    subscribe(
+      /** Called after every change. */
+      listener: () => void,
+    ) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+
+    /** Make sure every week touching a range of days is loaded or loading. */
+    async ensureDays(
+      /** First day. */
+      start: DayKey,
+      /** Last day, inclusive. */
+      end: DayKey,
+    ) {
+      const first = startOfWeek(start)
+      const weeks = Math.floor(daysBetween(first, end) / 7) + 1
+      const missing = Array.from({ length: weeks }, (_, i) => addDays(first, i * 7)).filter(
+        week => !requested.has(week),
+      )
+      for (const week of missing) requested.add(week)
+      await Promise.all(runsOf(missing).map(run => loadWeeks(run[0], run.length)))
+    },
+  }
+}
+
+/** Group sorted week starts into runs of consecutive weeks, so each run is one request. */
+const runsOf = (weeks: DayKey[]) =>
+  weeks.reduce<DayKey[][]>((runs, week) => {
+    const run = runs.at(-1)
+    if (run && addDays(run.at(-1)!, 7) === week) run.push(week)
+    else runs.push([week])
+    return runs
+  }, [])
+
+/** Add events to every day they touch, replacing what those days had. */
+const indexEvents = (
+  previous: Map<DayKey, CalendarEvent[]>,
+  days: DayKey[],
+  events: CalendarEvent[],
+) => {
+  const next = new Map(previous)
+  for (const day of days) next.set(day, [])
+  for (const event of events) for (const day of daysTouched(event)) next.get(day)?.push(event)
+  return next
+}
+
+/** Add busy times to every day they touch, replacing what those days had. */
+const indexBusy = (
+  previous: Map<DayKey, Record<string, Interval[]>>,
+  days: DayKey[],
+  busy: Record<string, Interval[]>,
+) => {
+  const next = new Map(previous)
+  for (const day of days) next.set(day, {})
+  for (const [calendarId, intervals] of Object.entries(busy))
+    for (const interval of intervals)
+      for (const day of daysTouched(interval)) {
+        const forDay = next.get(day)
+        if (forDay) (forDay[calendarId] ??= []).push(interval)
+      }
+  return next
+}
+
+/** Add tasks to their days, replacing what those days had. */
+const indexTasks = (previous: Map<DayKey, SnoozedTask[]>, days: DayKey[], tasks: SnoozedTask[]) => {
+  const next = new Map(previous)
+  for (const day of days) next.set(day, [])
+  for (const task of tasks) next.get(task.day)?.push(task)
+  return next
+}
+
+/** List the days a span touches; its exclusive end does not count. */
+const daysTouched = ({ start, end }: Interval) => {
+  const first = toDayKey(start)
+  const last = toDayKey(new Date(Math.max(start.getTime(), end.getTime() - 1)))
+  return Array.from({ length: daysBetween(first, last) + 1 }, (_, i) => addDays(first, i))
+}
+
+/** A calendar store. */
+export type CalendarStore = ReturnType<typeof createCalendarStore>
