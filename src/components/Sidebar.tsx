@@ -1,10 +1,11 @@
 import type { CalendarData } from "@/data/CalendarData"
-import type { DisplayMode } from "@/data/types"
+import type { DisplayMode, Group } from "@/data/types"
 import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { IconCircle, IconCloud } from "@tabler/icons-react"
-import type { ReactNode } from "react"
+import { IconCircle, IconCloud, IconPencil, IconPlus } from "@tabler/icons-react"
+import { useState, type ReactNode } from "react"
+import { GroupDialog } from "./GroupDialog"
 import { MiniMonth } from "./MiniMonth"
 import { ModeSwitch } from "./ModeSwitch"
 
@@ -14,6 +15,23 @@ export function Sidebar(
   { data, settings, today, focus, view, onSelectDay, onModeChange, onSettingsChange }: Props,
 ) {
   const calendars = data.calendars.filter(c => c.kind === "mine")
+  const people = data.calendars.filter(c => c.kind === "person")
+  // The group being edited, or "new" while creating one.
+  const [editing, setEditing] = useState<Group | "new" | null>(null)
+  const saveGroup = (group: Group) => {
+    const exists = settings.groups.some(g => g.id === group.id)
+    onSettingsChange({
+      groups: exists
+        ? settings.groups.map(g => (g.id === group.id ? group : g))
+        : [...settings.groups, group],
+    })
+    if (!exists) onModeChange(group.id, "busy")
+    setEditing(null)
+  }
+  const deleteGroup = (id: string) => {
+    onSettingsChange({ groups: settings.groups.filter(g => g.id !== id) })
+    setEditing(null)
+  }
   const modeOf = (id: string) => settings.modes[id] ?? "detailed"
 
   return (
@@ -44,8 +62,17 @@ export function Sidebar(
             square
             mode={modeOf(group.id)}
             onModeChange={mode => onModeChange(group.id, mode)}
+            onEdit={() => setEditing(group)}
           />
         ))}
+        <button
+          type="button"
+          onClick={() => setEditing("new")}
+          className="mt-1 flex items-center gap-1.5 rounded text-xs text-stone-400 hover:text-stone-700 focus-visible:outline-2 focus-visible:outline-stone-400"
+        >
+          <IconPlus size={13} />
+          New group
+        </button>
       </Section>
 
       <Section title="Layers">
@@ -62,6 +89,15 @@ export function Sidebar(
           onChange={showWeather => onSettingsChange({ showWeather })}
         />
       </Section>
+      {editing && (
+        <GroupDialog
+          group={editing === "new" ? undefined : editing}
+          people={people}
+          onSave={saveGroup}
+          onDelete={deleteGroup}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </nav>
   )
 }
@@ -83,12 +119,14 @@ function SourceRow({
   square = false,
   mode,
   onModeChange,
+  onEdit,
 }: {
   name: string
   color: string
   square?: boolean
   mode: DisplayMode
   onModeChange: (mode: DisplayMode) => void
+  onEdit?: () => void
 }) {
   const hidden = mode === "hidden"
   return (
@@ -106,7 +144,23 @@ function SourceRow({
         )}
         style={{ background: color }}
       />
-      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {onEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`Edit ${name}`}
+          title="Edit group"
+          className="group/edit flex min-w-0 flex-1 items-center gap-1 rounded text-left focus-visible:outline-2 focus-visible:outline-stone-400"
+        >
+          <span className="truncate">{name}</span>
+          <IconPencil
+            size={12}
+            className="hidden flex-none text-stone-400 group-hover/edit:block group-focus-visible/edit:block"
+          />
+        </button>
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+      )}
       <ModeSwitch name={name} mode={mode} onChange={onModeChange} />
     </div>
   )
