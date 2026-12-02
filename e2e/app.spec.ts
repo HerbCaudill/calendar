@@ -150,6 +150,25 @@ test("fits the all-day rail to the visible week or day", async ({ page }) => {
   expect(await height("Thursday 3 December")).toBeLessThan(quietHeight)
 })
 
+test("shows the year on January's vertical heading even while December is active", async ({
+  page,
+}) => {
+  await open(page)
+  await page.keyboard.press("m")
+  await expect(title(page)).toHaveText("December 2026")
+
+  const month = page.getByTestId("month-scroller")
+  const december = month.getByText("December", { exact: true })
+  const january = month.getByText("January 2027", { exact: true })
+  await expect(december).toBeInViewport()
+  await expect(january).toBeInViewport()
+  await expect(january).toHaveCSS("writing-mode", "vertical-rl")
+  await expect(january).toHaveCSS(
+    "color",
+    await december.evaluate(el => getComputedStyle(el).color),
+  )
+})
+
 test("keeps the top bar still while the week scrolls", async ({ page }) => {
   await open(page)
   const header = page.getByRole("banner")

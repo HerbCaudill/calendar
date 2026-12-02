@@ -109,6 +109,7 @@ function MonthWeek(
   { days, items, today, focusMonth, height, store, onSelect, onDoubleClick }: MonthWeekProps,
 ) {
   const first = days.find(day => day.endsWith("-01"))
+  const isJanuary = first?.slice(5, 7) === "01"
   const { bars, rowsByDay } = layoutAllDay(days, items)
   const rooms = items.map(({ stripes }) => {
     const footer = stripes.some(stripe => stripe.intervals.length) ? 14 : 4
@@ -126,14 +127,14 @@ function MonthWeek(
     <div className="relative flex snap-start border-b border-stone-200" style={{ height }}>
       <div className="relative flex-none" style={{ width: GUTTER }}>
         {first && (
-          <span
+          <h2
             className={cn(
               "absolute top-2.5 left-2.5 rotate-180 text-xs font-semibold [writing-mode:vertical-rl]",
-              first.slice(0, 7) === focusMonth ? "text-stone-900" : "text-stone-400",
+              isJanuary || first.slice(0, 7) === focusMonth ? "text-stone-900" : "text-stone-400",
             )}
           >
-            {formatDay(first, "month")}
-          </span>
+            {formatDay(first, isJanuary ? "monthYear" : "month")}
+          </h2>
         )}
       </div>
       <div className="grid min-w-0 flex-1 grid-cols-7">
