@@ -69,6 +69,29 @@ test("saves Markdown descriptions and renders their formatting in details", asyn
   await expect(editor.getByRole("textbox", { name: "Description" })).toHaveValue(description)
 })
 
+test("starts with calendar defaults and saves changed notifications", async ({ page }) => {
+  await openCalendar(page)
+  await page.keyboard.press("c")
+  const editor = page.getByRole("dialog", { name: "New event" })
+  const notifications = editor.getByRole("group", { name: "Notifications", exact: true })
+  await expect(notifications.getByRole("spinbutton", { name: "Amount 1" })).toHaveValue("10")
+  await editor.getByRole("combobox", { name: "Calendar" }).selectOption("personal")
+  await expect(notifications.getByRole("spinbutton", { name: "Amount 1" })).toHaveValue("1")
+  await expect(notifications.getByRole("combobox", { name: "Unit 1" })).toHaveValue("days")
+
+  await notifications.getByRole("button", { name: "Remove notification 1" }).click()
+  await notifications.getByRole("button", { name: "Add notification" }).click()
+  await notifications.getByRole("spinbutton", { name: "Amount 1" }).fill("2")
+  await notifications.getByRole("combobox", { name: "Unit 1" }).selectOption("hours")
+  await editor.getByRole("textbox", { name: "Title" }).fill("Pick up books")
+  await editor.getByRole("button", { name: "Save" }).click()
+
+  await page.getByRole("button", { name: /Pick up books, / }).dblclick()
+  const reopened = page.getByRole("dialog", { name: "Edit event" })
+  await expect(reopened.getByRole("spinbutton", { name: "Amount 1" })).toHaveValue("2")
+  await expect(reopened.getByRole("combobox", { name: "Unit 1" })).toHaveValue("hours")
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */

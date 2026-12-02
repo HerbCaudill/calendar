@@ -201,6 +201,7 @@ const toCalendar = (entry: GoogleCalendarListEntry): Calendar => {
     kind: person ? "person" : "mine",
     writable: entry.accessRole === "owner" || entry.accessRole === "writer",
     ...(entry.primary && { primary: true }),
+    ...(entry.defaultReminders && { defaultReminders: entry.defaultReminders }),
   }
 }
 

@@ -15,6 +15,8 @@ describe("createGoogleSource", () => {
         access: "events",
         kind: "mine",
         writable: true,
+        primary: true,
+        defaultReminders: [{ method: "popup", minutes: 10 }],
       },
       {
         id: "es.spain#holiday@group.v.calendar.google.com",
@@ -154,6 +156,7 @@ const setup = (cache = new Map<string, unknown>()) => {
             summaryOverride: server.renamed ? "Herb Caudill" : "Herb",
             backgroundColor: "#2563eb",
             primary: true,
+            defaultReminders: [{ method: "popup", minutes: 10 }],
             accessRole: "owner",
           },
           {

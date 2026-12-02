@@ -17,6 +17,7 @@ export const fixtureData: FixtureData = {
       kind: "mine",
       writable: true,
       primary: true,
+      defaultReminders: [{ method: "popup", minutes: 10 }],
     },
     {
       id: "personal",
@@ -25,6 +26,7 @@ export const fixtureData: FixtureData = {
       access: "events",
       kind: "mine",
       writable: true,
+      defaultReminders: [{ method: "popup", minutes: 1440 }],
     },
     {
       id: "holidays-es",

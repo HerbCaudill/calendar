@@ -3,7 +3,9 @@ import { addDays, atHour, toDayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { buttonStyles } from "./buttonStyles"
+import { eventFieldClass as field } from "./constants"
 import { Modal } from "./Modal"
+import { fromReminderRows, ReminderFields, toReminderRows } from "./ReminderFields"
 
 /** Create or edit an event's details. */
 export function EventEditor(
@@ -14,6 +16,7 @@ export function EventEditor(
   const end = event?.end ?? initial.end
   const allDayAtStart = event?.allDay ?? initial.allDay ?? false
   const defaultCalendarId = calendars.find(calendar => calendar.primary)?.id ?? calendars[0]?.id
+  const initialReminders = event?.reminders ?? initial.reminders
   const [form, setForm] = useState({
     title: event?.title ?? "",
     calendarId: event?.calendarId ?? initial.calendarId ?? defaultCalendarId ?? "",
@@ -23,6 +26,7 @@ export function EventEditor(
     endDay: allDayAtStart ? addDays(toDayKey(end), -1) : toDayKey(end),
     startTime: timeOf(start),
     endTime: timeOf(end),
+    reminders: initialReminders && toReminderRows(initialReminders),
     location: event?.location ?? "",
     description: event?.description ?? "",
   })
@@ -45,6 +49,7 @@ export function EventEditor(
       start: startAt,
       end: endAt,
       allDay: form.allDay,
+      reminders: fromReminderRows(form.reminders),
       location: form.location.trim() || undefined,
       description: form.description.trim() ? form.description : undefined,
     }
@@ -148,6 +153,11 @@ export function EventEditor(
             className={field}
           />
         </Row>
+        <ReminderFields
+          defaults={calendars.find(calendar => calendar.id === calendarId)?.defaultReminders ?? []}
+          overrides={form.reminders}
+          onChange={rows => set("reminders", rows)}
+        />
         <Row label="Description">
           <textarea
             rows={3}
@@ -189,9 +199,6 @@ const atTime = (day: string, time: string) => {
   const [hours, minutes] = time.split(":").map(Number)
   return atHour(day, hours + minutes / 60)
 }
-
-const field =
-  "w-full rounded-md border border-stone-300 bg-white px-2 py-1.5 text-[13px] font-normal text-stone-900 outline-none focus:border-stone-500 disabled:bg-stone-50 disabled:text-stone-500"
 
 type Props = {
   /** The event to edit; omitted for a new one. */

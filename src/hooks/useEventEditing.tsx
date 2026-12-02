@@ -3,7 +3,7 @@ import { EventEditor } from "@/components/EventEditor"
 import { ScopeDialog } from "@/components/ScopeDialog"
 import type { CalendarStore } from "@/data/createCalendarStore"
 import { displayModeOf } from "@/data/displayModeOf"
-import type { Calendar, CalendarEvent, EventDraft, RecurrenceScope } from "@/data/types"
+import type { Calendar, CalendarEvent, EventDraft, RecurrenceScope, Reminder } from "@/data/types"
 import { atHour, type DayKey } from "@/lib/dates"
 import { useMemo, useState } from "react"
 import type { Settings } from "./useSettings"
@@ -94,10 +94,19 @@ const changedFields = (event: CalendarEvent, draft: EventDraft): Partial<EventDr
   if (draft.end.getTime() !== event.end.getTime()) changes.end = draft.end
   if (draft.location !== event.location) changes.location = draft.location
   if (draft.description !== event.description) changes.description = draft.description
+  if (!sameReminders(draft.reminders, event.reminders)) changes.reminders = draft.reminders
   // Moving one end of an event that repeats moves both, so send the pair together.
   if (changes.start || changes.end) Object.assign(changes, { start: draft.start, end: draft.end })
   return changes
 }
+
+/** Compare inherited defaults or each event-specific notification. */
+const sameReminders = (a: Reminder[] | undefined, b: Reminder[] | undefined) =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.length === b.length &&
+    a.every((row, i) => row.method === b[i].method && row.minutes === b[i].minutes))
 
 /** A confirmation of a change or deletion. */
 type ScopeDialogState = {

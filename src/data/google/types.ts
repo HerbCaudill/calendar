@@ -1,3 +1,5 @@
+import type { Reminder } from "../types"
+
 /* The parts of the Google Calendar API v3 resources this app reads. */
 
 /** A calendarList entry. */
@@ -12,6 +14,8 @@ export type GoogleCalendarListEntry = {
   backgroundColor?: string
   /** Whether this is Herb's main calendar. */
   primary?: boolean
+  /** Calendar-level reminders for the signed-in user. */
+  defaultReminders?: Reminder[]
   /** Herb's access. */
   accessRole: "freeBusyReader" | "reader" | "writer" | "owner"
 }
@@ -28,6 +32,8 @@ export type GoogleEvent = {
   location?: string
   /** Notes, often HTML. */
   description?: string
+  /** Inherited defaults or an event's own reminder overrides. */
+  reminders?: { useDefault: boolean; overrides?: Reminder[] }
   /** Start: `date` for all-day events, `dateTime` otherwise. */
   start?: GoogleTime
   /** Exclusive end. */

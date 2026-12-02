@@ -20,6 +20,7 @@ export function toCalendarEvent(
     allDay,
     location: event.location,
     description: event.description ? toPlainText(event.description) : undefined,
+    ...(event.reminders?.useDefault === false && { reminders: event.reminders.overrides ?? [] }),
     conferenceUrl: conferenceUrlOf(event),
     attendees: event.attendees?.map((guest): Attendee => ({
       name: guest.displayName ?? guest.email ?? "Guest",

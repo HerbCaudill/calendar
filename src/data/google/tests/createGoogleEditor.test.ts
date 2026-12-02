@@ -17,6 +17,7 @@ describe("createGoogleEditor", () => {
     })
     expect(api.post).toHaveBeenCalledWith("/calendars/herb%40example.com/events", {
       summary: "Lunch",
+      reminders: { useDefault: true },
       start: { dateTime: "2026-12-03T12:00:00.000Z", timeZone: "Europe/Madrid" },
       end: { dateTime: "2026-12-03T13:00:00.000Z", timeZone: "Europe/Madrid" },
     })
@@ -40,6 +41,23 @@ describe("createGoogleEditor", () => {
       { description: "" },
       { sendUpdates: "all" },
     )
+  })
+
+  it("writes inherited, overridden and explicitly removed notifications", async () => {
+    const { editor, api } = setup()
+    await editor.createEvent(review)
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({ reminders: { useDefault: true } })
+
+    const reminders = [{ method: "email", minutes: 120 }] as const
+    await editor.updateEvent(review, { reminders: [...reminders] }, "this")
+    expect(vi.mocked(api.patch).mock.calls[0][1]).toEqual({
+      reminders: { useDefault: false, overrides: reminders },
+    })
+
+    await editor.updateEvent(review, { reminders: [] }, "this")
+    expect(vi.mocked(api.patch).mock.calls[1][1]).toEqual({
+      reminders: { useDefault: false, overrides: [] },
+    })
   })
 
   it("moves one event and tells its guests", async () => {

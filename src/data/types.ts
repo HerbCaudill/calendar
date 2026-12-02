@@ -16,6 +16,8 @@ export type Calendar = {
   writable?: boolean
   /** Whether this is the signed-in user's primary calendar. */
   primary?: boolean
+  /** Notification settings inherited by events on the calendar. */
+  defaultReminders?: Reminder[]
 }
 
 /** A user-defined synthetic calendar made of other people's calendars. */
@@ -51,6 +53,8 @@ export type CalendarEvent = {
   location?: string
   /** Description in Markdown. */
   description?: string
+  /** Event-specific notifications. Undefined means the calendar's defaults apply. */
+  reminders?: Reminder[]
   /** Video call link. */
   conferenceUrl?: string
   /** Guests and their responses. */
@@ -101,6 +105,16 @@ export type EventDraft = {
   location?: string
   /** Description in Markdown. */
   description?: string
+  /** Event-specific notifications. Undefined means the calendar's defaults apply. */
+  reminders?: Reminder[]
+}
+
+/** A notification before an event starts. */
+export type Reminder = {
+  /** How to send it. */
+  method: "popup" | "email"
+  /** Minutes before the start. */
+  minutes: number
 }
 
 /** Which occurrences of a recurring event a change applies to. */

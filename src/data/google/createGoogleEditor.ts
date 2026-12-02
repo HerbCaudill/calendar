@@ -1,5 +1,5 @@
 import { toDayKey } from "@/lib/dates"
-import type { CalendarEvent, EventDraft, RecurrenceScope, Rsvp } from "../types"
+import type { CalendarEvent, EventDraft, RecurrenceScope, Reminder, Rsvp } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
 import type { GoogleEvent, GoogleTime } from "./types"
 
@@ -26,6 +26,7 @@ export function createGoogleEditor(
     ...(Object.hasOwn(changes, "description") && {
       description: encodeDescription(changes.description ?? ""),
     }),
+    ...(Object.hasOwn(changes, "reminders") && { reminders: googleReminders(changes.reminders) }),
     ...(changes.start && { start: time(changes.start, changes.allDay ?? allDay) }),
     ...(changes.end && { end: time(changes.end, changes.allDay ?? allDay) }),
   })
@@ -54,6 +55,7 @@ export function createGoogleEditor(
         summary: draft.title,
         ...(draft.location && { location: draft.location }),
         ...(draft.description && { description: encodeDescription(draft.description) }),
+        reminders: googleReminders(draft.reminders),
         start: time(draft.start, draft.allDay),
         end: time(draft.end, draft.allDay),
       })
@@ -149,6 +151,10 @@ export function createGoogleEditor(
 /** Escape Markdown for Google's HTML description field without losing the source. */
 const encodeDescription = (description: string) =>
   description.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+/** Keep inheritance distinct from an explicitly empty notification list. */
+const googleReminders = (overrides: Reminder[] | undefined) =>
+  overrides === undefined ? { useDefault: true } : { useDefault: false, overrides }
 
 /** Drop UNTIL and COUNT from an RRULE line. */
 const withoutLimit = (rule: string) =>
