@@ -30,7 +30,7 @@ describe("createGoogleSource", () => {
         color: "#7c3aed",
         access: "events",
         kind: "person",
-        writable: false,
+        writable: true,
       },
       {
         id: "shane@example.com",
@@ -133,7 +133,8 @@ const setup = (cache = new Map<string, unknown>()) => {
             id: "leslie@example.com",
             summary: "leslie@example.com",
             backgroundColor: "#7c3aed",
-            accessRole: "reader",
+            // As a Workspace admin, Herb can own colleagues' calendars; they're still theirs.
+            accessRole: "owner",
           },
           {
             id: "shane@example.com",

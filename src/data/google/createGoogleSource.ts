@@ -186,7 +186,7 @@ const listAllCalendars = async (api: GoogleApi) => {
 /** Convert a calendar list entry, treating calendars named after an email address as a person's. */
 const toCalendar = (entry: GoogleCalendarListEntry): Calendar => {
   const isEmail = EMAIL.test(entry.id)
-  const person = isEmail && !entry.primary && entry.accessRole !== "owner"
+  const person = isEmail && !entry.primary
   const name =
     entry.summaryOverride ??
     (EMAIL.test(entry.summary) ? nameFromEmail(entry.summary) : entry.summary)
