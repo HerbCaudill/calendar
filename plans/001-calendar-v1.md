@@ -37,9 +37,14 @@ Herb's own desktop calendar: a client for the Google Calendar API, with weather,
 5. Editing: create, drag to move or resize with 15-minute snapping (5 with ⌘, 1 with Shift), the detail pane, RSVP, delete, and recurring-event scope choices including "this and following".
 6. Snoozed tasks from the tasks app, once the integration question below is settled.
 
+## Settled on 2 December 2026
+
+- **Google OAuth client.** A web client in Herb's existing personal Google Cloud project, connected to herb@devresults.com only. Sign-in uses the authorization-code flow so the token renews silently, with the refresh token in an encrypted HTTP-only cookie.
+- **Deployment.** Deployed to https://calendar.herbcaudill.com on Vercel, which also runs the sign-in endpoints. Herb doesn't want the mini as always-on infrastructure.
+- **Colleagues.** Other people's calendars are listed individually under People, each with its own display mode, as well as being available for groups.
+- **Snoozed tasks.** Turned off with Google for now; the UI stays, tested on fixtures. A local bridge to the `tasks` CLI worked but needs a machine running it. The likely way back is joining Herb's tasks space as a DXOS device, through a package shared with the tasks repo rather than copied code.
+
 ## Open questions
 
-- **Google OAuth client.** A browser app needs an OAuth client ID from a Google Cloud project, created in Herb's console. Ask Herb whether to use an existing DevResults or personal project or create a new one. Until then, build against fixtures. Also confirm which Google account(s) to connect: herb@devresults.com, a personal account, or both.
-- **Tasks integration.** The tasks app is local-first on DXOS, with a persistent peer and a managed `tasks` CLI (see `docs/tasks-integration.md` in the leo repo and the tasks repo's docs). Investigate how a browser app should read snoozed tasks and write snooze dates. It could join Herb's space as another DXOS device, or talk to a local service. Propose an approach to Herb before building it.
-- **Where groups live.** Local storage is fine for v1, but the Mac and the mini would each have their own copy. Decide later whether groups should sync.
-- **Deployment.** Ask Herb once v1 works whether to deploy it to calendar.herbcaudill.com.
+- **Where groups live.** Groups are in each browser's local storage, so every browser keeps its own. Decide later whether groups should sync.
+- **Snoozed tasks.** When and how to bring them back, per the note above.
