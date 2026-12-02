@@ -37,7 +37,11 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // Sign-in is a page visit to /api/google/login; the app shell must not answer it.
+        navigateFallbackDenylist: [/^\/api\//],
       },
+      // Herb runs the calendar from pnpm dev, so it must be installable there too.
+      devOptions: { enabled: true, type: "module", navigateFallbackAllowlist: [/^\/(?!api\/)/] },
     }),
   ],
   resolve: {
