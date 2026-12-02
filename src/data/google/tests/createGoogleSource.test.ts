@@ -25,6 +25,14 @@ describe("createGoogleSource", () => {
         writable: false,
       },
       {
+        id: "c_0123abcd@group.calendar.google.com",
+        name: "Tamariu House",
+        color: "#facc15",
+        access: "events",
+        kind: "mine",
+        writable: true,
+      },
+      {
         id: "leslie@example.com",
         name: "Leslie",
         color: "#7c3aed",
@@ -50,8 +58,8 @@ describe("createGoogleSource", () => {
     const second = await source.listEvents(DEC_2)
     expect(first.map(e => e.title)).toEqual(["Review", "Standup"])
     expect(second).toHaveLength(2)
-    // Three calendars with event access, each read once, Herb's in two pages; Shane's isn't read.
-    expect(eventCalls(api)).toHaveLength(4)
+    // Four calendars with event access, each read once, Herb's in two pages; Shane's isn't read.
+    expect(eventCalls(api)).toHaveLength(5)
   })
 
   it("applies incremental changes from the sync token and tells subscribers", async () => {
@@ -128,6 +136,12 @@ const setup = (cache = new Map<string, unknown>()) => {
             summary: "Holidays in Spain",
             backgroundColor: "#d97706",
             accessRole: "reader",
+          },
+          {
+            id: "c_0123abcd@group.calendar.google.com",
+            summary: "Tamariu House",
+            backgroundColor: "#facc15",
+            accessRole: "owner",
           },
           {
             id: "leslie@example.com",

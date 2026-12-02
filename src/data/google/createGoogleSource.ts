@@ -183,10 +183,11 @@ const listAllCalendars = async (api: GoogleApi) => {
   return entries
 }
 
-/** Convert a calendar list entry, treating calendars named after an email address as a person's. */
+/** Convert a calendar list entry: a calendar whose ID is a person's email address, other than Herb's primary one, is someone else's. */
 const toCalendar = (entry: GoogleCalendarListEntry): Calendar => {
-  const isEmail = EMAIL.test(entry.id)
-  const person = isEmail && !entry.primary
+  // Secondary, shared and holiday calendars have IDs like c_…@group.calendar.google.com.
+  const isPersonal = EMAIL.test(entry.id) && !entry.id.endsWith("calendar.google.com")
+  const person = isPersonal && !entry.primary
   const name =
     entry.summaryOverride ??
     (EMAIL.test(entry.summary) ? nameFromEmail(entry.summary) : entry.summary)
