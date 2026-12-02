@@ -39,3 +39,6 @@ playwright-report
 
 # Local secrets, such as the Google client secret
 .env.local
+
+# Service worker that vite-plugin-pwa generates for pnpm dev
+dev-dist
