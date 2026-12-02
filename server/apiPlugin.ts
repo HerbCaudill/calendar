@@ -1,9 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { homedir } from "node:os"
-import { join } from "node:path"
 import type { Connect, Plugin } from "vite"
-import { createGoogleAuthHandler } from "./createGoogleAuthHandler.ts"
-import { sendJson } from "./sendJson.ts"
+import { createGoogleAuthHandler } from "./createGoogleAuthHandler.js"
+import { sendJson } from "./sendJson.js"
 
 /** Serve the calendar's small local API from the Vite server, so `pnpm dev` runs everything. */
 export function apiPlugin(
@@ -11,11 +9,11 @@ export function apiPlugin(
   env: Record<string, string>,
 ): Plugin {
   const google =
-    env.VITE_GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    env.VITE_GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.SESSION_SECRET
       ? createGoogleAuthHandler({
           clientId: env.VITE_GOOGLE_CLIENT_ID,
           clientSecret: env.GOOGLE_CLIENT_SECRET,
-          tokenFile: join(homedir(), ".local", "state", "calendar", "google-token.json"),
+          sessionSecret: env.SESSION_SECRET,
         })
       : undefined
 
@@ -34,4 +32,6 @@ export function apiPlugin(
 }
 
 const notConfigured = async (_req: IncomingMessage, res: ServerResponse) =>
-  sendJson(res, 503, { error: "Set GOOGLE_CLIENT_SECRET in .env.local to sign in to Google" })
+  sendJson(res, 503, {
+    error: "Set GOOGLE_CLIENT_SECRET and SESSION_SECRET in .env.local to sign in to Google",
+  })

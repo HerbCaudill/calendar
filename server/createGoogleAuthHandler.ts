@@ -1,29 +1,21 @@
-import { randomBytes } from "node:crypto"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { createHash, randomBytes } from "node:crypto"
 import type { IncomingMessage, ServerResponse } from "node:http"
-import { dirname } from "node:path"
-import { sendJson } from "./sendJson.ts"
+import { openSealed } from "./openSealed.js"
+import { seal } from "./seal.js"
+import { sendJson } from "./sendJson.js"
 
 /**
- * Sign in to Google with the authorization-code flow, keeping the refresh token in a local file
- * so the page can get fresh access tokens without popups. Routes: /api/google/login,
- * /api/google/callback, /api/google/token and /api/google/logout.
+ * Sign in to Google with the authorization-code flow, so the page gets fresh access tokens
+ * without popups. The refresh token lives in an encrypted, HTTP-only cookie, which works the same
+ * under pnpm dev and in Vercel functions with no disk or shared memory. Routes:
+ * /api/google/login, /api/google/callback, /api/google/token and /api/google/logout.
  */
 export function createGoogleAuthHandler(
-  /** OAuth client and where to keep the refresh token. */
-  { clientId, clientSecret, tokenFile }: Options,
+  /** OAuth client and the secret that seals cookies. */
+  { clientId, clientSecret, sessionSecret }: Options,
 ) {
-  const states = new Set<string>()
-  let access: { token: string; expiresAt: number } | null = null
-
-  const readRefreshToken = async () => {
-    try {
-      return (JSON.parse(await readFile(tokenFile, "utf8")) as { refreshToken?: string })
-        .refreshToken
-    } catch {
-      return undefined
-    }
-  }
+  // Access tokens, by a hash of the refresh token they came from, while this instance lives.
+  const accessTokens = new Map<string, AccessToken>()
 
   /** Exchange a code or refresh token at Google's token endpoint. */
   const requestToken = async (params: Record<string, string>) => {
@@ -36,12 +28,16 @@ export function createGoogleAuthHandler(
   }
 
   return async (req: IncomingMessage, res: ServerResponse) => {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host}`)
-    const redirectUri = `${url.origin}/api/google/callback`
+    const secure = req.headers["x-forwarded-proto"] === "https"
+    const origin = `${secure ? "https" : "http"}://${req.headers.host}`
+    const url = new URL(req.url ?? "/", origin)
+    const redirectUri = `${origin}/api/google/callback`
+    const cookies = parseCookies(req.headers.cookie)
+    const cookie = (name: string, value: string, maxAge: number) =>
+      `${name}=${value}; Path=/api/google; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`
 
     if (url.pathname === "/api/google/login") {
       const state = randomBytes(16).toString("hex")
-      states.add(state)
       const auth = new URL("https://accounts.google.com/o/oauth2/v2/auth")
       auth.search = new URLSearchParams({
         client_id: clientId,
@@ -53,14 +49,15 @@ export function createGoogleAuthHandler(
         prompt: "consent",
         state,
       }).toString()
+      res.setHeader("Set-Cookie", [cookie(STATE_COOKIE, state, 600)])
       res.writeHead(302, { Location: auth.toString() }).end()
       return
     }
 
     if (url.pathname === "/api/google/callback") {
-      const state = url.searchParams.get("state") ?? ""
+      const state = url.searchParams.get("state")
       const code = url.searchParams.get("code")
-      if (!states.delete(state) || !code)
+      if (!state || state !== cookies[STATE_COOKIE] || !code)
         return sendJson(res, 400, { error: "Sign-in expired; try again" })
       const { ok, body } = await requestToken({
         code,
@@ -69,42 +66,76 @@ export function createGoogleAuthHandler(
       })
       if (!ok || !body.refresh_token)
         return sendJson(res, 502, { error: body.error_description ?? "No refresh token" })
-      await mkdir(dirname(tokenFile), { recursive: true })
-      await writeFile(tokenFile, JSON.stringify({ refreshToken: body.refresh_token }), {
-        mode: 0o600,
-      })
-      access = { token: body.access_token!, expiresAt: Date.now() + body.expires_in! * 1000 }
+      remember(body.refresh_token, body)
+      res.setHeader("Set-Cookie", [
+        cookie(TOKEN_COOKIE, seal({ refreshToken: body.refresh_token }, sessionSecret), MAX_AGE),
+        cookie(STATE_COOKIE, "", 0),
+      ])
       res.writeHead(302, { Location: "/" }).end()
       return
     }
 
     if (url.pathname === "/api/google/token") {
-      if (access && access.expiresAt > Date.now() + 60_000) return sendJson(res, 200, access)
-      const refreshToken = await readRefreshToken()
+      const sealed = cookies[TOKEN_COOKIE]
+      const refreshToken =
+        sealed && openSealed<{ refreshToken: string }>(sealed, sessionSecret)?.refreshToken
       if (!refreshToken) return sendJson(res, 401, { error: "Not signed in" })
+      const cached = accessTokens.get(hash(refreshToken))
+      if (cached && cached.expiresAt > Date.now() + 60_000) return sendJson(res, 200, cached)
       const { ok, body } = await requestToken({
         refresh_token: refreshToken,
         grant_type: "refresh_token",
       })
       if (!ok) {
         // A revoked or expired grant means signing in again.
-        if (body.error === "invalid_grant") await rm(tokenFile, { force: true })
+        if (body.error === "invalid_grant")
+          res.setHeader("Set-Cookie", [cookie(TOKEN_COOKIE, "", 0)])
         return sendJson(res, 401, {
           error: body.error_description ?? body.error ?? "Couldn't refresh",
         })
       }
-      access = { token: body.access_token!, expiresAt: Date.now() + body.expires_in! * 1000 }
-      return sendJson(res, 200, access)
+      return sendJson(res, 200, remember(refreshToken, body))
     }
 
     if (url.pathname === "/api/google/logout" && req.method === "POST") {
-      access = null
-      await rm(tokenFile, { force: true })
+      res.setHeader("Set-Cookie", [cookie(TOKEN_COOKIE, "", 0)])
       return sendJson(res, 200, {})
     }
 
     return sendJson(res, 404, { error: "Not found" })
   }
+
+  /** Cache a fresh access token and return it in the page's shape. */
+  function remember(refreshToken: string, body: TokenResponse) {
+    const token = { token: body.access_token!, expiresAt: Date.now() + body.expires_in! * 1000 }
+    accessTokens.set(hash(refreshToken), token)
+    return token
+  }
+}
+
+/** Read a Cookie header into name–value pairs. */
+const parseCookies = (header = ""): Record<string, string> =>
+  Object.fromEntries(
+    header
+      .split(";")
+      .map(part => part.trim().split("="))
+      .filter(([name]) => name)
+      .map(([name, ...rest]) => [name, rest.join("=")]),
+  )
+
+const hash = (value: string) => createHash("sha256").update(value).digest("hex")
+
+const TOKEN_COOKIE = "calendar_google"
+const STATE_COOKIE = "calendar_oauth_state"
+/** Chrome caps cookie lifetimes at 400 days. */
+const MAX_AGE = 400 * 24 * 60 * 60
+
+/** An access token for the page. */
+type AccessToken = {
+  /** The token. */
+  token: string
+  /** Expiry, in epoch milliseconds. */
+  expiresAt: number
 }
 
 /** Google's token endpoint response. */
@@ -121,6 +152,6 @@ type Options = {
   clientId: string
   /** OAuth client secret. */
   clientSecret: string
-  /** File that keeps the refresh token. */
-  tokenFile: string
+  /** Secret that encrypts the refresh-token cookie. */
+  sessionSecret: string
 }
