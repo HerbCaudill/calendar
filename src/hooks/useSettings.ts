@@ -32,7 +32,15 @@ export function useSettings(
       id: string,
       /** New mode. */
       mode: DisplayMode,
-    ) => setSettings(previous => ({ ...previous, modes: { ...previous.modes, [id]: mode } })),
+      /** Set a calendar's pin alongside its mode. Groups leave this unset. */
+      { pinned }: { pinned?: boolean } = {},
+    ) =>
+      setSettings(previous => ({
+        ...previous,
+        modes: { ...previous.modes, [id]: mode },
+        calendarPins:
+          pinned === undefined ? previous.calendarPins : { ...previous.calendarPins, [id]: pinned },
+      })),
     [],
   )
   return { settings, update, setMode }
@@ -51,6 +59,7 @@ const read = (): Partial<Settings> => {
 const defaults = (groups: Group[]): Settings => ({
   view: "week",
   modes: { "holidays-us": "hidden", team: "busy", family: "hidden" },
+  calendarPins: {},
   groups,
   showTasks: true,
   showWeather: true,
@@ -67,6 +76,8 @@ export type Settings = {
   view: View
   /** Display mode per calendar or group ID. */
   modes: Record<string, DisplayMode>
+  /** Explicit pin choices by calendar ID. Calendars without a choice start pinned if visible. */
+  calendarPins: Record<string, boolean>
   /** User-defined groups. */
   groups: Group[]
   /** Whether snoozed tasks show. */

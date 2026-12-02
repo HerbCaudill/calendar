@@ -1,11 +1,12 @@
 import type { CalendarData } from "@/data/CalendarData"
 import { displayModeOf } from "@/data/displayModeOf"
-import type { DisplayMode, Group } from "@/data/types"
+import type { Calendar, DisplayMode, Group } from "@/data/types"
 import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { IconCircle, IconCloud, IconPencil, IconPlus } from "@tabler/icons-react"
-import { useId, useState, type ReactNode } from "react"
+import { IconCircle, IconCloud, IconPencil, IconPinnedOff, IconPlus } from "@tabler/icons-react"
+import { useId, useRef, useState, type ReactNode } from "react"
+import { AddCalendarMenu } from "./AddCalendarMenu"
 import { GroupDialog } from "./GroupDialog"
 import { MiniMonth } from "./MiniMonth"
 import { ModeSwitch } from "./ModeSwitch"
@@ -27,6 +28,7 @@ export function Sidebar(
 ) {
   const people = data.calendars.filter(c => c.kind === "person")
   const calendars = [...data.calendars.filter(c => c.kind === "mine"), ...people]
+  const addCalendar = useRef<HTMLButtonElement>(null)
   // The group being edited, or "new" while creating one.
   const [editing, setEditing] = useState<Group | "new" | null>(null)
   const saveGroup = (group: Group) => {
@@ -45,6 +47,9 @@ export function Sidebar(
   }
   const modeOf = (source: { id: string; kind?: "mine" | "person" }) =>
     displayModeOf(settings.modes, source)
+  /** Use existing display preferences to decide which calendars start pinned. */
+  const isPinned = (calendar: Calendar) =>
+    settings.calendarPins[calendar.id] ?? modeOf(calendar) !== "hidden"
 
   return (
     <nav
@@ -54,15 +59,26 @@ export function Sidebar(
       <MiniMonth today={today} focus={focus} view={view} onSelectDay={onSelectDay} />
 
       <Section title="Calendars">
-        {calendars.map(calendar => (
+        {calendars.filter(isPinned).map(calendar => (
           <SourceRow
             key={calendar.id}
             name={calendar.name}
             color={calendar.color}
             mode={modeOf(calendar)}
-            onModeChange={mode => onModeChange(calendar.id, mode)}
+            onModeChange={mode => onModeChange(calendar.id, mode, { pinned: true })}
+            onUnpin={() => {
+              addCalendar.current?.focus()
+              onModeChange(calendar.id, "hidden", { pinned: false })
+            }}
           />
         ))}
+        {calendars.length > 0 && (
+          <AddCalendarMenu
+            triggerRef={addCalendar}
+            calendars={calendars.filter(calendar => !isPinned(calendar))}
+            onSelect={id => onModeChange(id, "detailed", { pinned: true })}
+          />
+        )}
       </Section>
 
       <Section title="Groups">
@@ -137,6 +153,7 @@ function SourceRow({
   mode,
   onModeChange,
   onEdit,
+  onUnpin,
 }: {
   name: string
   color: string
@@ -144,6 +161,8 @@ function SourceRow({
   mode: DisplayMode
   onModeChange: (mode: DisplayMode) => void
   onEdit?: () => void
+  /** Remove a pinned calendar from the sidebar and hide it in the calendar view. */
+  onUnpin?: () => void
 }) {
   const hidden = mode === "hidden"
   return (
@@ -176,7 +195,20 @@ function SourceRow({
           />
         </button>
       ) : (
-        <span className="min-w-0 flex-1 truncate">{name}</span>
+        <span title={name} className="min-w-0 flex-1 truncate">
+          {name}
+        </span>
+      )}
+      {onUnpin && (
+        <button
+          type="button"
+          onClick={onUnpin}
+          aria-label={`Unpin ${name}`}
+          title={`Unpin ${name}`}
+          className="flex h-full w-5 flex-none items-center justify-center rounded text-stone-500 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-400"
+        >
+          <IconPinnedOff size={14} aria-hidden />
+        </button>
       )}
       <ModeSwitch name={name} mode={mode} onChange={onModeChange} />
     </div>
@@ -238,7 +270,7 @@ type Props = {
   /** Jump to a day. */
   onSelectDay: (day: DayKey) => void
   /** Change a calendar's or group's display mode. */
-  onModeChange: (id: string, mode: DisplayMode) => void
+  onModeChange: (id: string, mode: DisplayMode, options?: { pinned?: boolean }) => void
   /** Change other settings. */
   onSettingsChange: (changes: Partial<Settings>) => void
 }

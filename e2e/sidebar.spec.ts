@@ -18,6 +18,55 @@ test("keeps calendar and people visibility controls together", async ({ page }) 
   await expect(herb.getByRole("radio", { name: "Events" })).toBeChecked()
 })
 
+test("pins a calendar from the keyboard and remembers pin and visibility choices", async ({
+  page,
+}) => {
+  await openCalendar(page)
+  const calendars = page.getByRole("region", { name: "Calendars" })
+  const add = calendars.getByRole("button", { name: "Add calendar" })
+  const item = page.getByRole("menuitem", { name: "Lynne" })
+  const lynne = calendars.getByRole("radiogroup", { name: "Lynne display" })
+
+  await add.press("Enter")
+  await expect(item).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(add).toBeFocused()
+  await add.press("ArrowDown")
+  await expect(page.getByRole("menuitem", { name: "Holidays in US" })).toBeFocused()
+  await page.keyboard.type("ly")
+  await expect(item).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(lynne.getByRole("radio", { name: "Events" })).toBeChecked()
+
+  await page.reload()
+  await expect(lynne.getByRole("radio", { name: "Events" })).toBeChecked()
+  await lynne.getByRole("radio", { name: "Events" }).press("ArrowRight")
+  await page.reload()
+  await expect(lynne.getByRole("radio", { name: "Hidden" })).toBeChecked()
+  await calendars.getByRole("button", { name: "Unpin Lynne" }).press("Enter")
+  await expect(add).toBeFocused()
+  await expect(lynne).toHaveCount(0)
+  await page.reload()
+  await add.click()
+  await expect(item).toBeVisible()
+})
+
+test("hides events when their calendar is unpinned and brings them back when added", async ({
+  page,
+}) => {
+  await openCalendar(page)
+  const calendars = page.getByRole("region", { name: "Calendars" })
+  const dentist = page.getByRole("button", { name: "Dentist, 12:00–13:00" })
+  await expect(dentist).toBeVisible()
+  await calendars.getByRole("button", { name: "Unpin Personal" }).click()
+  await expect(dentist).toHaveCount(0)
+  await page.reload()
+  await expect(dentist).toHaveCount(0)
+  await calendars.getByRole("button", { name: "Add calendar" }).click()
+  await page.getByRole("menuitem", { name: "Personal" }).click()
+  await expect(dentist).toBeVisible()
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */
