@@ -115,8 +115,12 @@ export type SnoozedTask = {
   title: string
   /** The day it comes back. */
   day: DayKey
-  /** The day it was snoozed. */
-  snoozedOn: DayKey
+  /** The day it was snoozed, when the tasks app knows it. */
+  snoozedOn?: DayKey
+  /** Where to open it in the tasks app. */
+  url?: string
+  /** Whether it can be re-snoozed on its own; not for tasks in a project or repeating tasks. */
+  movable: boolean
 }
 
 /** Where calendar data comes from: fixtures now, Google later. */
@@ -179,4 +183,11 @@ export type TaskSource = {
     /** Last day, inclusive. */
     end: DayKey,
   ): Promise<SnoozedTask[]>
+  /** Snooze a task until another day. */
+  snoozeTask?(
+    /** The task. */
+    task: SnoozedTask,
+    /** The new day. */
+    day: DayKey,
+  ): Promise<void>
 }

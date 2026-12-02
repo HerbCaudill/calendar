@@ -5,6 +5,8 @@ import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useGridDrag } from "@/hooks/useGridDrag"
+import { useTaskDrop } from "@/hooks/useTaskDrop"
+import type { CalendarStore } from "@/data/createCalendarStore"
 import { addDays, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
@@ -97,6 +99,7 @@ export function WeekView(
                 allDayHeight={allDayHeight}
                 showWeather={showWeather}
                 weather={weather.get(day)}
+                store={store}
               />
             ))}
           </div>
@@ -142,6 +145,7 @@ function DayHeader({
   allDayHeight,
   showWeather,
   weather,
+  store,
 }: {
   day: DayKey
   isToday: boolean
@@ -150,12 +154,15 @@ function DayHeader({
   allDayHeight: number
   showWeather: boolean
   weather?: HourWeather[]
+  store: CalendarStore
 }) {
+  const drop = useTaskDrop(store, day)
   return (
     <div
       data-day={day}
       aria-label={formatDay(day, "long")}
-      className="relative flex-none border-l border-stone-100"
+      {...drop.handlers}
+      className={cn("relative flex-none border-l border-stone-100", drop.over && "bg-stone-100")}
       style={{ width }}
     >
       {showWeather && weather?.length === 24 && <WeatherStrip hours={weather} width={width} />}

@@ -1,6 +1,8 @@
 import { selectDay, type DayItems, type ShownEvent, type Stripe } from "@/data/selectDay"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useHotkeys } from "@/hooks/useHotkeys"
+import { useTaskDrop } from "@/hooks/useTaskDrop"
+import type { CalendarStore } from "@/data/createCalendarStore"
 import {
   addDays,
   daysBetween,
@@ -148,6 +150,7 @@ export function AgendaView(
             now={now}
             selectedKey={selectedKey}
             onSelect={setSelectedKey}
+            store={store}
           />
         ))}
       </div>
@@ -170,6 +173,7 @@ function AgendaDay({
   now,
   selectedKey,
   onSelect,
+  store,
 }: {
   day: DayKey
   items: DayItems
@@ -177,14 +181,21 @@ function AgendaDay({
   now: Date
   selectedKey: string | null
   onSelect: (key: string) => void
+  store: CalendarStore
 }) {
+  const drop = useTaskDrop(store, day)
   const isToday = day === today
   const events = [...items.allDay, ...items.timed]
   const nowIndex = isToday ? events.findIndex(event => !event.allDay && event.start > now) : -1
   const empty = !events.length && !items.tasks.length
 
   return (
-    <section data-day={day} aria-label={formatDay(day, "long")} className="pt-6">
+    <section
+      data-day={day}
+      aria-label={formatDay(day, "long")}
+      {...drop.handlers}
+      className={cn("rounded-md pt-6", drop.over && "bg-stone-100")}
+    >
       <h2 className="flex items-center gap-2.5 border-b border-stone-200 pb-2">
         <span className="text-[17px] font-semibold">{formatDay(day, "long")}</span>
         {isToday && (

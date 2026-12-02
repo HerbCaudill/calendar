@@ -15,6 +15,7 @@ export function createFixtureSource(): CalendarSource & TaskSource {
   // Per-occurrence changes, keyed by calendar and event; null means deleted.
   const overrides = new Map<string, CalendarEvent | null>()
   const seriesEdits: SeriesEdit[] = []
+  const taskDays = new Map(fixtureData.tasks.map(task => [task.id, task.day]))
 
   /** Generate a day's events with every edit applied. */
   const editedEventsOn = (day: DayKey) =>
@@ -54,7 +55,18 @@ export function createFixtureSource(): CalendarSource & TaskSource {
         calendarIds.map(id => [id, daysIn(range).flatMap(day => busyOn(id, day))]),
       ),
     listSnoozedTasks: async (start, end) =>
-      fixtureData.tasks.filter(task => task.day >= start && task.day <= end),
+      fixtureData.tasks
+        // Fictional IDs, so these links open the tasks app but not a real task.
+        .map(task => ({
+          ...task,
+          day: taskDays.get(task.id)!,
+          url: `https://tasks.herbcaudill.com/task/${task.id}`,
+        }))
+        .filter(task => task.day >= start && task.day <= end),
+
+    async snoozeTask(task, day) {
+      taskDays.set(task.id, day)
+    },
 
     async createEvent(draft) {
       const event = { id: `created-${created.size + 1}`, ...draft }

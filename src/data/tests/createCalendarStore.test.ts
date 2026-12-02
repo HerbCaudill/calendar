@@ -140,3 +140,23 @@ describe("createCalendarStore edits", () => {
     expect(store.getSnapshot().error).toBe("Forbidden")
   })
 })
+
+describe("createCalendarStore snoozed tasks", () => {
+  it("re-snoozes a task straight away and saves it", async () => {
+    const task = { id: "t", title: "Renew car insurance", day: "2026-12-02", movable: true }
+    const snoozeTask = vi.fn(async () => {})
+    const taskSource = { listSnoozedTasks: vi.fn(async () => [task]), snoozeTask }
+    const store = createCalendarStore(source(), taskSource)
+    await store.ensureDays("2026-11-30", "2026-12-06")
+    const saving = store.snoozeTask(task, "2026-12-04")
+    expect(store.getSnapshot().tasksByDay.get("2026-12-02")).toEqual([])
+    expect(
+      store
+        .getSnapshot()
+        .tasksByDay.get("2026-12-04")
+        ?.map(t => t.title),
+    ).toEqual(["Renew car insurance"])
+    await saving
+    expect(snoozeTask).toHaveBeenCalledWith(task, "2026-12-04")
+  })
+})

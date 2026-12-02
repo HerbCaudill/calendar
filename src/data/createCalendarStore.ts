@@ -163,6 +163,35 @@ export function createCalendarStore(
       scope: RecurrenceScope,
     ) => edit(event, null, source.deleteEvent && (() => source.deleteEvent!(event, scope))),
 
+    /** Snooze a task until another day, showing it there straight away. */
+    async snoozeTask(
+      /** The task. */
+      task: SnoozedTask,
+      /** The new day. */
+      day: DayKey,
+    ) {
+      const previous = data.tasksByDay
+      const next = new Map(previous)
+      const from = next.get(task.day)
+      if (from)
+        next.set(
+          task.day,
+          from.filter(t => t.id !== task.id),
+        )
+      const to = next.get(day)
+      if (to) next.set(day, [...to, { ...task, day }])
+      update({ tasksByDay: next })
+      try {
+        if (!taskSource.snoozeTask) throw new Error("Tasks can't be re-snoozed here")
+        await taskSource.snoozeTask(task, day)
+      } catch (error) {
+        update({
+          tasksByDay: previous,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    },
+
     /** Reply to an invitation. */
     respond: (
       /** The event. */

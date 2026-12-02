@@ -1,6 +1,8 @@
 import { selectDay, type DayItems } from "@/data/selectDay"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
+import { useTaskDrop } from "@/hooks/useTaskDrop"
+import type { CalendarStore } from "@/data/createCalendarStore"
 import { addDays, formatDay, formatTime, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -91,6 +93,7 @@ export function MonthView(
                 isToday={day === today}
                 inFocusMonth={day.slice(0, 7) === focusMonth}
                 rowHeight={rowHeight}
+                store={store}
               />
             ))}
           </div>
@@ -107,13 +110,16 @@ function MonthDay({
   isToday,
   inFocusMonth,
   rowHeight,
+  store,
 }: {
   day: DayKey
   items: DayItems
   isToday: boolean
   inFocusMonth: boolean
   rowHeight: number
+  store: CalendarStore
 }) {
+  const drop = useTaskDrop(store, day)
   const isFirst = day.endsWith("-01")
   const busyStripes = items.stripes.filter(stripe => stripe.intervals.length)
   const entries = [
@@ -145,9 +151,11 @@ function MonthDay({
     <div
       data-day={day}
       aria-label={formatDay(day, "long")}
+      {...drop.handlers}
       className={cn(
         "relative min-w-0 flex-1 border-l border-stone-200 px-[9px] pt-[7px]",
         inFocusMonth ? "bg-white" : "bg-stone-50",
+        drop.over && "bg-stone-100",
       )}
     >
       <div className="flex h-[22px] items-center">

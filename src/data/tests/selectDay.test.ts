@@ -45,7 +45,7 @@ const data: CalendarData = {
   ]),
   busyByDay: new Map([[DAY, { shane: [{ start: at(17.5), end: at(18.5) }] }]]),
   tasksByDay: new Map([
-    [DAY, [{ id: "t1", title: "Renew car insurance", day: DAY, snoozedOn: "2026-11-25" }]],
+    [DAY, [{ id: "t1", title: "Renew car insurance", day: DAY, movable: true }]],
   ]),
 }
 

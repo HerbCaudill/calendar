@@ -190,3 +190,14 @@ test.describe("editing in the week view", () => {
     ).toBeVisible()
   })
 })
+
+test("re-snoozes a task by dragging it to another day", async ({ page }) => {
+  await open(page)
+  const task = page.getByRole("link", { name: "Renew car insurance" })
+  const friday = page.locator('[data-day="2026-12-04"]')
+  await task.dragTo(friday)
+  await expect(friday.getByRole("link", { name: "Renew car insurance" })).toBeVisible()
+  await expect(
+    page.locator('[data-day="2026-12-02"]').getByRole("link", { name: "Renew car insurance" }),
+  ).toHaveCount(0)
+})
