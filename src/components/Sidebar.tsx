@@ -4,9 +4,11 @@ import type { Calendar, DisplayMode, Group } from "@/data/types"
 import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
+import { ContextMenu } from "@base-ui/react/context-menu"
 import { IconCircle, IconCloud, IconPencil, IconPinnedOff, IconPlus } from "@tabler/icons-react"
-import { useId, useRef, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { AddCalendarMenu } from "./AddCalendarMenu"
+import { CalendarModeButton } from "./CalendarModeButton"
 import { GroupDialog } from "./GroupDialog"
 import { MiniMonth } from "./MiniMonth"
 import { ModeSwitch } from "./ModeSwitch"
@@ -67,8 +69,9 @@ export function Sidebar(
             mode={modeOf(calendar)}
             onModeChange={mode => onModeChange(calendar.id, mode, { pinned: true })}
             onUnpin={() => {
-              addCalendar.current?.focus()
               onModeChange(calendar.id, "hidden", { pinned: false })
+              // The context menu traps focus until the unpinned row is removed.
+              requestAnimationFrame(() => addCalendar.current?.focus())
             }}
           />
         ))}
@@ -164,12 +167,16 @@ function SourceRow({
   /** Remove a pinned calendar from the sidebar and hide it in the calendar view. */
   onUnpin?: () => void
 }) {
+  const unpinItem = useRef<HTMLDivElement>(null)
   const hidden = mode === "hidden"
-  return (
-    <div
+  const Row = onUnpin ? ContextMenu.Trigger : "div"
+  const row = (
+    <Row
+      onKeyDown={onUnpin ? openRowMenuFromKeyboard : undefined}
       className={cn(
         "group/row relative flex h-[28px] items-center gap-[9px] text-[13px]",
         hidden ? "text-stone-400" : "text-stone-900",
+        onUnpin && "pointer-coarse:h-11",
       )}
     >
       <span
@@ -199,21 +206,59 @@ function SourceRow({
           {name}
         </span>
       )}
-      <span className={cn("flex h-full items-center gap-[9px]", onUnpin && revealOnHover)}>
-        {onUnpin && (
-          <button
-            type="button"
-            onClick={onUnpin}
-            aria-label={`Unpin ${name}`}
-            title={`Unpin ${name}`}
-            className="flex h-full w-5 flex-none items-center justify-center rounded text-stone-500 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-400"
-          >
-            <IconPinnedOff size={14} aria-hidden />
-          </button>
-        )}
+      {onUnpin ? (
+        <CalendarModeButton name={name} mode={mode} onChange={onModeChange} />
+      ) : (
         <ModeSwitch name={name} mode={mode} onChange={onModeChange} />
-      </span>
-    </div>
+      )}
+    </Row>
+  )
+  if (!onUnpin) return row
+
+  return (
+    <ContextMenu.Root
+      onOpenChangeComplete={open => {
+        if (open) unpinItem.current?.focus()
+      }}
+    >
+      {row}
+      <ContextMenu.Portal>
+        <ContextMenu.Positioner className="z-50">
+          <ContextMenu.Popup
+            aria-label={name}
+            className="rounded-md border border-stone-200 bg-white p-1 text-[13px] text-stone-900 shadow-md outline-none"
+          >
+            <ContextMenu.Item
+              ref={unpinItem}
+              onClick={onUnpin}
+              className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none focus-visible:bg-stone-100 data-highlighted:bg-stone-100 pointer-coarse:min-h-11"
+            >
+              <IconPinnedOff size={14} aria-hidden />
+              Unpin {name}
+            </ContextMenu.Item>
+          </ContextMenu.Popup>
+        </ContextMenu.Positioner>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}
+
+/** Give Base UI a row-relative position when opening the context menu from a keyboard. */
+function openRowMenuFromKeyboard(
+  /** Key pressed while the calendar's visibility button has focus. */
+  event: KeyboardEvent<HTMLDivElement>,
+) {
+  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return
+  event.preventDefault()
+  const row = event.currentTarget
+  const { left, bottom } = row.getBoundingClientRect()
+  row.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: left,
+      clientY: bottom,
+    }),
   )
 }
 
@@ -255,13 +300,6 @@ function LayerSwitch({
     </button>
   )
 }
-
-/**
- * On devices that can hover, lays a calendar's tools over the end of its row, so the name gets the
- * full width, and hides them until the row is hovered or focused.
- */
-const revealOnHover =
-  "[@media(hover:hover)]:absolute [@media(hover:hover)]:right-0 [@media(hover:hover)]:bg-white [@media(hover:hover)]:pl-2 [@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
 
 type Props = {
   /** Loaded calendar data. */

@@ -15,6 +15,10 @@ export const shortcuts: ShortcutGroup[] = [
     ],
   },
   {
+    name: "Focused calendar in the sidebar",
+    items: [{ keys: ["⇧F10"], label: "Open the calendar menu" }],
+  },
+  {
     name: "Selected event",
     items: [
       { keys: ["↑", "↓"], label: "Previous or next event, in the agenda" },
