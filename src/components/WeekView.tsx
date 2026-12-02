@@ -39,7 +39,7 @@ export function WeekView(
 
   // Open on the working day rather than midnight.
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = FIRST_HOUR * HOUR_PX
+    if (scrollRef.current) scrollRef.current.scrollTop = FIRST_HOUR * HOUR_PX - 10
   }, [])
 
   const allDayRows = Math.max(1, ...items.map(i => i.allDay.length + i.tasks.length))
