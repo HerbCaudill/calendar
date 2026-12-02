@@ -92,6 +92,67 @@ test("starts with calendar defaults and saves changed notifications", async ({ p
   await expect(reopened.getByRole("combobox", { name: "Unit 1" })).toHaveValue("hours")
 })
 
+test("creates a custom series in another time zone and reopens its settings", async ({ page }) => {
+  await openCalendar(page)
+  await page.keyboard.press("c")
+  const editor = page.getByRole("dialog", { name: "New event" })
+  const repeat = editor.getByRole("combobox", { name: "Repeat", exact: true })
+  await expect(repeat.getByRole("option")).toHaveText([
+    "Does not repeat",
+    "Daily",
+    "Weekly on Wednesday",
+    "Monthly on day 2",
+    "Monthly on the first Wednesday",
+    "Annually on Dec 2",
+    "Every weekday (Monday to Friday)",
+    "Custom",
+  ])
+  await editor.getByRole("button", { name: "Time zone" }).click()
+  const zone = editor.getByRole("combobox", { name: "Start time zone" })
+  await expect(zone).toHaveValue("Europe/Madrid")
+  await zone.selectOption("America/New_York")
+  await editor.getByLabel("Start", { exact: true }).fill("09:00")
+  await editor.getByLabel("End", { exact: true }).fill("10:00")
+  await repeat.selectOption("custom")
+  await editor.getByRole("spinbutton", { name: "Repeat interval" }).fill("2")
+  await editor.getByRole("combobox", { name: "Repeat ends" }).selectOption("after")
+  await editor.getByRole("spinbutton", { name: "Number of occurrences" }).fill("2")
+  await editor.getByRole("textbox", { name: "Title" }).fill("New York review")
+  await editor.getByRole("button", { name: "Save" }).click()
+
+  await page
+    .getByRole("group", { name: "Wednesday 2 December" })
+    .getByRole("button", { name: "New York review, 15:00–16:00" })
+    .dblclick()
+  const reopened = page.getByRole("dialog", { name: "Edit event" })
+  await expect(reopened.getByLabel("Start", { exact: true })).toHaveValue("09:00")
+  await expect(reopened.getByRole("combobox", { name: "Repeat", exact: true })).toHaveValue(
+    "custom",
+  )
+  await expect(reopened.getByRole("spinbutton", { name: "Repeat interval" })).toHaveValue("2")
+  await expect(reopened.getByRole("spinbutton", { name: "Number of occurrences" })).toHaveValue("2")
+  await reopened.getByRole("button", { name: "Time zone" }).click()
+  await expect(reopened.getByRole("combobox", { name: "Start time zone" })).toHaveValue(
+    "America/New_York",
+  )
+})
+
+test("changes a series' repeat pattern for this and following events", async ({ page }) => {
+  await openCalendar(page)
+  const wednesday = page.getByRole("group", { name: "Wednesday 2 December" })
+  await wednesday.getByRole("button", { name: /Standup, 16:00/ }).dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  const repeat = editor.getByRole("combobox", { name: "Repeat", exact: true })
+  await expect(repeat).toHaveValue("weekdays")
+  await repeat.selectOption("none")
+  await editor.getByRole("button", { name: "Save" }).click()
+  const scope = page.getByRole("dialog", { name: "Change recurring event" })
+  await scope.getByRole("radio", { name: "This and following events" }).check()
+  await scope.getByRole("button", { name: "Save" }).click()
+  await wednesday.getByRole("button", { name: /Standup, 16:00/ }).dblclick()
+  await expect(repeat).toHaveValue("none")
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */

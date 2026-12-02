@@ -1,6 +1,9 @@
 import { toDayKey } from "@/lib/dates"
+import { recurrence } from "../recurrence"
+import { retimeSeries } from "../retimeSeries"
 import type { Attendee, CalendarEvent, EventDraft, RecurrenceScope, Reminder, Rsvp } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
+import { toCalendarEvent } from "./toCalendarEvent"
 import type { GoogleAttendee, GoogleEvent, GoogleTime } from "./types"
 
 /**
@@ -16,36 +19,74 @@ export function createGoogleEditor(
 ) {
   const path = (calendarId: string, eventId?: string) =>
     `/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ""}`
-  const time = (date: Date, allDay: boolean): GoogleTime =>
-    allDay ? { date: toDayKey(date) } : { dateTime: date.toISOString(), timeZone }
+  const time = (date: Date, allDay: boolean, zone: string | undefined): GoogleTime =>
+    allDay ? { date: toDayKey(date) } : { dateTime: date.toISOString(), timeZone: zone ?? timeZone }
 
   /** Turn changed fields into Google's shape. */
-  const fields = (changes: Partial<EventDraft>, allDay: boolean): Partial<GoogleEvent> => ({
+  const fields = (changes: Partial<EventDraft>, event: CalendarEvent): Partial<GoogleEvent> => ({
     ...(changes.title !== undefined && { summary: changes.title }),
     ...(changes.location !== undefined && { location: changes.location }),
     ...(Object.hasOwn(changes, "description") && {
       description: encodeDescription(changes.description ?? ""),
     }),
     ...(Object.hasOwn(changes, "reminders") && { reminders: googleReminders(changes.reminders) }),
-    ...(changes.start && { start: time(changes.start, changes.allDay ?? allDay) }),
-    ...(changes.end && { end: time(changes.end, changes.allDay ?? allDay) }),
+    ...(changes.recurrence && { recurrence: changes.recurrence }),
+    ...((changes.start ||
+      changes.startTimeZone ||
+      changes.allDay !== undefined ||
+      changes.recurrence?.length) && {
+      start: time(
+        changes.start ?? event.start,
+        changes.allDay ?? event.allDay,
+        changes.startTimeZone ?? event.startTimeZone,
+      ),
+    }),
+    ...((changes.end ||
+      changes.endTimeZone ||
+      changes.allDay !== undefined ||
+      changes.recurrence?.length) && {
+      end: time(
+        changes.end ?? event.end,
+        changes.allDay ?? event.allDay,
+        changes.endTimeZone ?? event.endTimeZone ?? event.startTimeZone,
+      ),
+    }),
   })
 
   const getSeries = (event: CalendarEvent) =>
     api.get<GoogleEvent>(path(event.calendarId, event.recurringEventId))
 
-  /** End a series just before an occurrence; returns the series as it was. */
-  const endSeriesBefore = async (event: CalendarEvent) => {
-    const series = await getSeries(event)
-    const cutoff = new Date((event.originalStart ?? event.start).getTime() - 1000)
-    const recurrence = (series.recurrence ?? []).map(line =>
-      line.startsWith("RRULE:") ? `${withoutLimit(line)};UNTIL=${untilStamp(cutoff)}` : line,
+  /** Shorten an already loaded series. */
+  const shorten = (series: CalendarEvent, splitAt: Date) =>
+    api.patch(
+      path(series.calendarId, series.id),
+      { recurrence: recurrence.before(series, splitAt) },
+      NOTIFY,
     )
-    await api.patch(path(event.calendarId, series.id), { recurrence }, NOTIFY)
-    return series
-  }
 
   return {
+    /** Load current edit fields and merge the rule from the recurring master. */
+    async readEventForEditing(
+      /** The occurrence selected in the calendar. */
+      event: CalendarEvent,
+    ): Promise<CalendarEvent> {
+      const current = toCalendarEvent(
+        event.calendarId,
+        await api.get<GoogleEvent>(path(event.calendarId, event.id)),
+      )
+      if (!current) throw new Error("This event is no longer available.")
+      if (!current.recurringEventId) return current
+      const series = toCalendarEvent(event.calendarId, await getSeries(current))
+      if (!series) throw new Error("The recurring event could not be loaded.")
+      return {
+        ...current,
+        recurrence: series.recurrence,
+        startTimeZone: current.startTimeZone ?? series.startTimeZone,
+        endTimeZone: current.endTimeZone ?? series.endTimeZone,
+        seriesStart: series.start,
+      }
+    },
+
     /** Create an event. */
     async createEvent(
       /** What to create. */
@@ -60,8 +101,9 @@ export function createGoogleEditor(
         ...(draft.description && { description: encodeDescription(draft.description) }),
         reminders: googleReminders(draft.reminders),
         ...(attendees?.length && { attendees }),
-        start: time(draft.start, draft.allDay),
-        end: time(draft.end, draft.allDay),
+        ...(draft.recurrence?.length && { recurrence: draft.recurrence }),
+        start: time(draft.start, draft.allDay, draft.startTimeZone),
+        end: time(draft.end, draft.allDay, draft.endTimeZone ?? draft.startTimeZone),
       }
       return attendees?.length
         ? api.post<GoogleEvent>(path(draft.calendarId), body, NOTIFY)
@@ -77,63 +119,80 @@ export function createGoogleEditor(
       /** Which occurrences. */
       scope: RecurrenceScope,
     ) {
-      if (!event.recurringEventId || scope === "this") {
-        const eventPath = path(event.calendarId, event.id)
-        const body = fields(changes, event.allDay)
-        if (changes.attendees) {
-          const current = await api.get<GoogleEvent>(eventPath)
-          body.attendees = updateAttendees(current, event.attendees, changes.attendees)
+      const occurrencePath = path(event.calendarId, event.id)
+      const attendeeChanges = (current: GoogleEvent) =>
+        changes.attendees && {
+          attendees: updateAttendees(current, event.attendees, changes.attendees),
         }
-        await api.patch(eventPath, body, NOTIFY)
-        return
+      const patchOccurrence = async (target: CalendarEvent) => {
+        const body = fields(changes, target)
+        if (changes.attendees)
+          Object.assign(body, attendeeChanges(await api.get<GoogleEvent>(occurrencePath)))
+        await api.patch(occurrencePath, body, NOTIFY)
       }
+      if (!event.recurringEventId) return patchOccurrence(event)
 
-      if (scope === "all") {
-        // Move the series by however far this occurrence moved.
-        const series = await getSeries(event)
-        const shift = (changes.start ?? event.start).getTime() - event.start.getTime()
-        const duration =
-          (changes.end ?? event.end).getTime() - (changes.start ?? event.start).getTime()
-        const seriesStart = new Date(
-          new Date(series.start!.dateTime ?? series.start!.date!).getTime() + shift,
+      if (scope === "this" && changes.recurrence)
+        throw new Error(
+          "Choose this and following events or all events to change how a series repeats.",
         )
-        const moved = changes.start || changes.end
+
+      const moves =
+        changes.start ||
+        changes.end ||
+        changes.startTimeZone ||
+        changes.endTimeZone ||
+        changes.allDay !== undefined
+      if (scope === "this" && (!moves || event.startTimeZone)) return patchOccurrence(event)
+
+      const original = await getSeries(event)
+      const series = toCalendarEvent(event.calendarId, original)
+      if (!series) throw new Error("The recurring event could not be loaded.")
+      const occurrence = {
+        ...event,
+        startTimeZone: event.startTimeZone ?? series.startTimeZone,
+        endTimeZone: event.endTimeZone ?? series.endTimeZone,
+      }
+      if (scope === "this") return patchOccurrence(occurrence)
+
+      const splitAt = event.originalStart ?? event.start
+      if (scope === "all" || splitAt <= series.start) {
+        const updated = moves
+          ? { ...changes, ...retimeSeries(series, occurrence, changes, timeZone) }
+          : changes
         await api.patch(
-          path(event.calendarId, series.id),
-          {
-            ...fields({ ...changes, start: undefined, end: undefined }, event.allDay),
-            ...(changes.attendees && {
-              attendees: updateAttendees(series, event.attendees, changes.attendees),
-            }),
-            ...(moved && {
-              start: time(seriesStart, event.allDay),
-              end: time(new Date(seriesStart.getTime() + duration), event.allDay),
-            }),
-          },
+          path(series.calendarId, series.id),
+          { ...fields(updated, series), ...attendeeChanges(original) },
           NOTIFY,
         )
         return
       }
 
-      const series = await endSeriesBefore(event)
-      const { id: _id, start: _start, end: _end, recurrence = [], ...copied } = series
-      await api.post(
+      const continued = changes.recurrence ?? recurrence.continuing(series, splitAt)
+      const created = await api.post<GoogleEvent>(
         path(event.calendarId),
         {
-          ...pick(copied, COPIED_FIELDS),
-          ...(changes.attendees && {
-            attendees: updateAttendees(series, event.attendees, changes.attendees),
-          }),
-          recurrence: recurrence.map(line =>
-            line.startsWith("RRULE:") ? withoutLimit(line) : line,
-          ),
+          ...pick(original, COPIED_FIELDS),
+          ...attendeeChanges(original),
+          ...(continued.length && { recurrence: continued }),
           ...fields(
-            { ...changes, start: changes.start ?? event.start, end: changes.end ?? event.end },
-            event.allDay,
+            {
+              ...changes,
+              recurrence: undefined,
+              start: changes.start ?? event.start,
+              end: changes.end ?? event.end,
+            },
+            occurrence,
           ),
         },
         NOTIFY,
       )
+      try {
+        await shorten(series, splitAt)
+      } catch (error) {
+        await api.delete(path(event.calendarId, created.id), NOTIFY)
+        throw error
+      }
     },
 
     /** Delete an event, or part or all of its series. */
@@ -143,8 +202,14 @@ export function createGoogleEditor(
       /** Which occurrences. */
       scope: RecurrenceScope,
     ) {
-      if (event.recurringEventId && scope === "following")
-        return void (await endSeriesBefore(event))
+      if (event.recurringEventId && scope === "following") {
+        const series = toCalendarEvent(event.calendarId, await getSeries(event))
+        if (!series) throw new Error("The recurring event could not be loaded.")
+        const splitAt = event.originalStart ?? event.start
+        if (splitAt > series.start) return void (await shorten(series, splitAt))
+        await api.delete(path(series.calendarId, series.id), NOTIFY)
+        return
+      }
       const id = event.recurringEventId && scope === "all" ? event.recurringEventId : event.id
       await api.delete(path(event.calendarId, id), NOTIFY)
     },
@@ -209,20 +274,6 @@ function newAttendee(
 ): GoogleAttendee {
   return { email, ...(name.toLowerCase() !== email.toLowerCase() && { displayName: name }) }
 }
-
-/** Drop UNTIL and COUNT from an RRULE line. */
-const withoutLimit = (rule: string) =>
-  rule
-    .split(";")
-    .filter(part => !part.startsWith("UNTIL=") && !part.startsWith("COUNT="))
-    .join(";")
-
-/** Format a moment as an RRULE UNTIL value in UTC, such as `20261202T145959Z`. */
-const untilStamp = (date: Date) =>
-  date
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}/, "")
 
 /** Keep only some keys of an object. */
 const pick = <T extends object>(object: T, keys: readonly string[]) =>

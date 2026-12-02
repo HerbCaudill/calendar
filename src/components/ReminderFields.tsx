@@ -3,13 +3,14 @@ import { cn } from "@/lib/utils"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import { buttonStyles } from "./buttonStyles"
 import { eventFieldClass } from "./constants"
+import { reminderRows, type ReminderRow, type Unit } from "./reminderRows"
 
 /** Edit the event's notifications, showing inherited values until a row is changed. */
 export function ReminderFields(
   /** Component props. */
   { defaults, overrides, onChange }: Props,
 ) {
-  const rows = overrides ?? toReminderRows(defaults)
+  const rows = overrides ?? reminderRows.fromReminders(defaults)
   const update = (index: number, change: Partial<ReminderRow>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...change } : row)))
 
@@ -34,7 +35,7 @@ export function ReminderFields(
             aria-label={`Amount ${i + 1}`}
             type="number"
             min={0}
-            max={40320 / unitMinutes[row.unit]}
+            max={40320 / reminderRows.unitMinutes[row.unit]}
             required
             value={row.amount}
             onChange={e => update(i, { amount: e.target.value })}
@@ -46,7 +47,7 @@ export function ReminderFields(
             onChange={e => update(i, { unit: e.target.value as Unit })}
             className={eventFieldClass}
           >
-            {units.map(unit => (
+            {reminderRows.units.map(unit => (
               <option key={unit} value={unit}>
                 {unit}
               </option>
@@ -80,43 +81,6 @@ export function ReminderFields(
       </div>
     </fieldset>
   )
-}
-
-/** Represent stored minutes using the largest unit that divides them evenly. */
-export function toReminderRows(
-  /** The stored reminders to show. */
-  reminders: Reminder[],
-): ReminderRow[] {
-  return reminders.map(({ method, minutes }) => {
-    const unit = units.find(unit => minutes > 0 && minutes % unitMinutes[unit] === 0) ?? "minutes"
-    return { method, unit, amount: String(minutes / unitMinutes[unit]) }
-  })
-}
-
-/** Convert the entered amounts to minutes for storage. */
-export function fromReminderRows(
-  /** The edited rows, or undefined to keep inheriting. */
-  rows: ReminderRow[] | undefined,
-) {
-  return rows?.map(({ method, amount, unit }) => ({
-    method,
-    minutes: Number(amount) * unitMinutes[unit],
-  }))
-}
-
-const unitMinutes = { weeks: 10080, days: 1440, hours: 60, minutes: 1 }
-const units = Object.keys(unitMinutes) as Unit[]
-
-type Unit = keyof typeof unitMinutes
-
-/** A row as displayed in the editor. */
-export type ReminderRow = {
-  /** How the reminder is sent. */
-  method: Reminder["method"]
-  /** Local input value, which can be empty until the user finishes editing. */
-  amount: string
-  /** Unit for the amount. */
-  unit: Unit
 }
 
 type Props = {

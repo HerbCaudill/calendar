@@ -1,5 +1,7 @@
 import type { Editing } from "@/components/EditingContext"
 import { EventEditor } from "@/components/EventEditor"
+import { Modal } from "@/components/Modal"
+import { buttonStyles } from "@/components/buttonStyles"
 import { ScopeDialog } from "@/components/ScopeDialog"
 import type { CalendarStore } from "@/data/createCalendarStore"
 import { displayModeOf } from "@/data/displayModeOf"
@@ -30,15 +32,41 @@ export function useEventEditing(
 
   /** Save changes, first asking which occurrences when the event repeats. */
   const change = (event: CalendarEvent, changes: Partial<EventDraft>) => {
+    if (!Object.keys(changes).length) return
     if (event.recurringEventId) setDialog({ kind: "scope", action: "change", event, changes })
     else void store.updateEvent(event, changes, "this")
+  }
+
+  /** Fetch the recurring rule and other edit metadata without blocking the dialog. */
+  const openEditor = (event: CalendarEvent) => {
+    if (!store.readEventForEditing) {
+      setDialog({ kind: "editor", event, initial: event })
+      return
+    }
+    const loading: LoadingDialog = { kind: "loading", event }
+    setDialog(loading)
+    void store.readEventForEditing(event).then(
+      loaded =>
+        setDialog(current =>
+          current === loading ? { kind: "editor", event: loaded, initial: loaded } : current,
+        ),
+      (error: unknown) =>
+        setDialog(current =>
+          current === loading
+            ? {
+                ...loading,
+                error: error instanceof Error ? error.message : String(error),
+              }
+            : current,
+        ),
+    )
   }
 
   const editing: Editing = {
     canEdit: event => writable.some(c => c.id === event.calendarId),
     create: initial =>
       setDialog({ kind: "editor", initial: { ...defaultTimes(defaultDay, now), ...initial } }),
-    edit: event => setDialog({ kind: "editor", event, initial: event }),
+    edit: openEditor,
     move: change,
     remove: event => setDialog({ kind: "scope", action: "delete", event }),
     respond: (event, response) => void store.respond(event, response),
@@ -71,9 +99,34 @@ export function useEventEditing(
         action={dialog.action}
         eventTitle={dialog.event.title}
         recurring={Boolean(dialog.event.recurringEventId)}
+        allowThis={!dialog.changes?.recurrence}
+        allowFollowing={
+          !dialog.event.seriesStart ||
+          (dialog.event.originalStart ?? dialog.event.start) > dialog.event.seriesStart
+        }
         onClose={close}
         onConfirm={scope => confirmScope(dialog, scope)}
       />
+    ) : dialog?.kind === "loading" ? (
+      <Modal title="Edit event" onClose={close} className="w-[420px]">
+        <p role={dialog.error ? "alert" : "status"} className="text-[13px] text-stone-600">
+          {dialog.error ?? "Loading event…"}
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={buttonStyles.quiet} onClick={close}>
+            Cancel
+          </button>
+          {dialog.error && (
+            <button
+              type="button"
+              className={buttonStyles.primary}
+              onClick={() => openEditor(dialog.event)}
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      </Modal>
     ) : null
 
   return { editing, dialogs }
@@ -100,6 +153,12 @@ const changedFields = (event: CalendarEvent, draft: EventDraft): Partial<EventDr
   const after = draft.attendees ?? []
   if (before.length !== after.length || before.some((guest, index) => guest !== after[index]))
     changes.attendees = after
+  if ((draft.recurrence ?? []).join("\n") !== (event.recurrence ?? []).join("\n"))
+    changes.recurrence = draft.recurrence ?? []
+  if (draft.startTimeZone !== event.startTimeZone && draft.startTimeZone)
+    changes.startTimeZone = draft.startTimeZone
+  if (draft.endTimeZone !== event.endTimeZone && draft.endTimeZone)
+    changes.endTimeZone = draft.endTimeZone
   // Moving one end of an event that repeats moves both, so send the pair together.
   if (changes.start || changes.end) Object.assign(changes, { start: draft.start, end: draft.end })
   return changes
@@ -112,6 +171,15 @@ const sameReminders = (a: Reminder[] | undefined, b: Reminder[] | undefined) =>
     b !== undefined &&
     a.length === b.length &&
     a.every((row, i) => row.method === b[i].method && row.minutes === b[i].minutes))
+
+type LoadingDialog = {
+  /** Which dialog. */
+  kind: "loading"
+  /** Selected event to load or retry. */
+  event: CalendarEvent
+  /** The reason the event could not be loaded. */
+  error?: string
+}
 
 /** A confirmation of a change or deletion. */
 type ScopeDialogState = {
@@ -136,3 +204,4 @@ type Dialog =
       initial: Partial<EventDraft> & { start: Date; end: Date }
     }
   | ScopeDialogState
+  | LoadingDialog

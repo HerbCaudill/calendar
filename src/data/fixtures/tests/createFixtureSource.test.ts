@@ -29,6 +29,29 @@ describe("fixture source edits", () => {
     expect((await source.listEvents(WEEK)).map(e => e.title)).toContain("Lunch with Calvin")
   })
 
+  it("keeps a New York series at 09:00 through US daylight saving", async () => {
+    const source = createFixtureSource()
+    await source.createEvent!({
+      calendarId: "herb",
+      title: "New York review",
+      start: new Date("2027-03-08T14:00:00Z"),
+      end: new Date("2027-03-08T15:00:00Z"),
+      allDay: false,
+      startTimeZone: "America/New_York",
+      endTimeZone: "America/New_York",
+      recurrence: ["RRULE:FREQ=WEEKLY"],
+    })
+    const events = await source.listEvents({
+      start: new Date("2027-03-07T00:00:00Z"),
+      end: new Date("2027-03-23T00:00:00Z"),
+    })
+    expect(
+      events
+        .filter(event => event.title === "New York review")
+        .map(event => event.start.toISOString()),
+    ).toEqual(["2027-03-08T14:00:00.000Z", "2027-03-15T13:00:00.000Z", "2027-03-22T13:00:00.000Z"])
+  })
+
   it("moves one occurrence of a recurring event", async () => {
     const source = createFixtureSource()
     const wednesday = await standupOn(source, "2026-12-02")

@@ -57,6 +57,12 @@ export type CalendarEvent = {
   description?: string
   /** Event-specific notifications. Undefined means the calendar's defaults apply. */
   reminders?: Reminder[]
+  /** Calendar recurrence lines from the series, when loaded for editing. */
+  recurrence?: string[]
+  /** The time zone of the start, using an IANA zone identifier. */
+  startTimeZone?: string
+  /** The time zone of the end, using an IANA zone identifier. */
+  endTimeZone?: string
   /** Video call link. */
   conferenceUrl?: string
   /** Guests and their responses. */
@@ -67,6 +73,8 @@ export type CalendarEvent = {
   recurringEventId?: string
   /** When this occurrence was scheduled in its series, before any change to it alone. */
   originalStart?: Date
+  /** The series' first start, when loaded for editing. */
+  seriesStart?: Date
 }
 
 /** A guest on an event. */
@@ -127,6 +135,12 @@ export type EventDraft = {
   reminders?: Reminder[]
   /** Guest list, with the original RSVP state for guests already invited. */
   attendees?: Attendee[]
+  /** Calendar recurrence lines. An empty array removes the rule. */
+  recurrence?: string[]
+  /** The time zone of the start, using an IANA zone identifier. */
+  startTimeZone?: string
+  /** The time zone of the end, using an IANA zone identifier. */
+  endTimeZone?: string
 }
 
 /** A notification before an event starts. */
@@ -177,6 +191,11 @@ export type CalendarSource = {
     /** Cancels a lookup once the field moves on. */
     signal?: AbortSignal,
   ): Promise<ContactSearchResult>
+  /** Load the latest event and any series fields that are missing from the expanded list. */
+  readEventForEditing?(
+    /** The selected event. */
+    event: CalendarEvent,
+  ): Promise<CalendarEvent>
   /** List busy times of calendars that share only free/busy, keyed by calendar ID. */
   listBusy(
     /** Calendars to ask about. */

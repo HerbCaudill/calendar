@@ -60,6 +60,50 @@ describe("createGoogleEditor", () => {
     })
   })
 
+  it("writes a recurring event with its selected start and end time zones", async () => {
+    const { editor, api } = setup()
+    await editor.createEvent({
+      ...review,
+      startTimeZone: "America/New_York",
+      endTimeZone: "America/Chicago",
+      recurrence: ["RRULE:FREQ=WEEKLY"],
+    })
+    expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
+      start: { timeZone: "America/New_York", dateTime: review.start.toISOString() },
+      end: { timeZone: "America/Chicago", dateTime: review.end.toISOString() },
+      recurrence: ["RRULE:FREQ=WEEKLY"],
+    })
+  })
+
+  it("loads the series rule and zones while keeping the occurrence's edit fields", async () => {
+    const { editor, api } = setup()
+    vi.mocked(api.get).mockResolvedValueOnce({
+      id: standup.id,
+      summary: "Changed standup",
+      recurringEventId: "standup",
+      start: { dateTime: "2026-12-02T16:30:00+01:00" },
+      end: { dateTime: "2026-12-02T16:45:00+01:00" },
+      reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] },
+    })
+    expect(await editor.readEventForEditing(standup)).toMatchObject({
+      title: "Changed standup",
+      start: at("16:30"),
+      startTimeZone: "Europe/Madrid",
+      endTimeZone: "Europe/Madrid",
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=200"],
+      reminders: [{ method: "popup", minutes: 0 }],
+    })
+  })
+
+  it("keeps the original series when creating the replacement fails", async () => {
+    const { editor, api } = setup()
+    vi.mocked(api.post).mockRejectedValueOnce(new Error("Could not save"))
+    await expect(editor.updateEvent(standup, { recurrence: [] }, "following")).rejects.toThrow(
+      "Could not save",
+    )
+    expect(api.patch).not.toHaveBeenCalled()
+  })
+
   it("moves one event and tells its guests", async () => {
     const { editor, api } = setup()
     await editor.updateEvent(review, { start: at("17:30"), end: at("18:30") }, "this")
@@ -145,7 +189,7 @@ describe("createGoogleEditor", () => {
       {
         summary: "Standup",
         attendees: [{ email: "leslie@example.com" }],
-        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"],
+        recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=178"],
         start: { dateTime: "2026-12-02T14:00:00.000Z", timeZone: "Europe/Madrid" },
         end: { dateTime: "2026-12-02T14:15:00.000Z", timeZone: "Europe/Madrid" },
       },

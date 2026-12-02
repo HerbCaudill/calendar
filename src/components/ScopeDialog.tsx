@@ -6,9 +6,19 @@ import { Modal } from "./Modal"
 /** Confirm a change or deletion, choosing which occurrences of a recurring event it covers. */
 export function ScopeDialog(
   /** Component props. */
-  { action, eventTitle, recurring, onConfirm, onClose }: Props,
+  {
+    action,
+    eventTitle,
+    recurring,
+    allowThis = true,
+    allowFollowing = true,
+    onConfirm,
+    onClose,
+  }: Props,
 ) {
-  const [scope, setScope] = useState<RecurrenceScope>("this")
+  const [scope, setScope] = useState<RecurrenceScope>(
+    allowThis ? "this" : allowFollowing ? "following" : "all",
+  )
   const submit = (event: FormEvent) => {
     event.preventDefault()
     onConfirm(recurring ? scope : "this")
@@ -25,18 +35,23 @@ export function ScopeDialog(
         {recurring && (
           <fieldset className="flex flex-col gap-1.5 text-[13px]">
             <legend className="sr-only">Which events</legend>
-            {options.map(([value, label]) => (
-              <label key={value} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="scope"
-                  checked={scope === value}
-                  onChange={() => setScope(value)}
-                  className="accent-stone-900"
-                />
-                {label}
-              </label>
-            ))}
+            {options
+              .filter(
+                ([value]) =>
+                  (value !== "this" || allowThis) && (value !== "following" || allowFollowing),
+              )
+              .map(([value, label]) => (
+                <label key={value} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="scope"
+                    checked={scope === value}
+                    onChange={() => setScope(value)}
+                    className="accent-stone-900"
+                  />
+                  {label}
+                </label>
+              ))}
           </fieldset>
         )}
         <div className="flex justify-end gap-2">
@@ -65,6 +80,10 @@ type Props = {
   eventTitle: string
   /** Whether to offer the recurring choices. */
   recurring: boolean
+  /** Whether the change can apply to one occurrence. */
+  allowThis?: boolean
+  /** Whether the user opened an occurrence after the first. */
+  allowFollowing?: boolean
   /** Called with the chosen scope. */
   onConfirm: (scope: RecurrenceScope) => void
   /** Called on cancel. */

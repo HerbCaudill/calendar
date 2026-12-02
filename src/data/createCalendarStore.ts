@@ -152,6 +152,9 @@ export function createCalendarStore(
     /** Reload everything loaded so far, such as after signing in. */
     reload,
 
+    /** Fetch event fields that aren't included in the expanded calendar list. */
+    readEventForEditing: source.readEventForEditing?.bind(source),
+
     /** Create an event. */
     createEvent: (
       /** What to create. */

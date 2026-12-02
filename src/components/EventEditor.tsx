@@ -1,67 +1,128 @@
 import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
 import type { GuestLookup } from "@/hooks/useGuestSuggestions"
-import { addDays, atHour, toDayKey } from "@/lib/dates"
+import { addDays, daysBetween, fromDayKey, toDayKey } from "@/lib/dates"
+import { localTimeZone } from "@/lib/dates/localTimeZone"
+import { zonedDateTime } from "@/lib/dates/zonedDateTime"
+import { Temporal } from "temporal-polyfill"
 import { cn } from "@/lib/utils"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { buttonStyles } from "./buttonStyles"
 import { eventFieldClass as field } from "./constants"
 import { GuestPanel } from "./GuestPanel"
 import { Modal } from "./Modal"
-import { fromReminderRows, ReminderFields, toReminderRows } from "./ReminderFields"
+import { ReminderFields } from "./ReminderFields"
+import { reminderRows } from "./reminderRows"
+import { RepeatFields } from "./RepeatFields"
+import { repeatForm } from "./repeatForm"
+import { TimeZoneFields } from "./TimeZoneFields"
 
 /** Create or edit an event's details. */
 export function EventEditor(
   /** Component props. */
   { event, initial, calendars, store, onSave, onClose }: Props,
 ) {
-  const start = event?.start ?? initial.start
-  const end = event?.end ?? initial.end
-  const allDayAtStart = event?.allDay ?? initial.allDay ?? false
+  const original = event ?? initial
+  const allDayAtStart = original.allDay ?? false
+  const startZone = original.startTimeZone ?? localTimeZone()
+  const endZone = original.endTimeZone ?? startZone
   const defaultCalendarId = calendars.find(calendar => calendar.primary)?.id ?? calendars[0]?.id
-  const initialReminders = event?.reminders ?? initial.reminders
-  const [form, setForm] = useState({
-    title: event?.title ?? "",
-    calendarId: event?.calendarId ?? initial.calendarId ?? defaultCalendarId ?? "",
+  const initialTimes = {
+    start: fieldsFor(original.start, startZone, allDayAtStart, false),
+    end: fieldsFor(original.end, endZone, allDayAtStart, true),
+  }
+  const [form, setForm] = useState(() => ({
+    title: original.title ?? "",
+    calendarId: original.calendarId ?? defaultCalendarId ?? "",
     allDay: allDayAtStart,
-    startDay: toDayKey(start),
-    // All-day ends are exclusive; the form shows the last day.
-    endDay: allDayAtStart ? addDays(toDayKey(end), -1) : toDayKey(end),
-    startTime: timeOf(start),
-    endTime: timeOf(end),
-    reminders: initialReminders && toReminderRows(initialReminders),
-    location: event?.location ?? "",
-    description: event?.description ?? "",
-    attendees: event?.attendees ?? initial.attendees ?? [],
-  })
+    startDay: initialTimes.start.day,
+    endDay: initialTimes.end.day,
+    startTime: initialTimes.start.time,
+    endTime: initialTimes.end.time,
+    startZone,
+    endZone,
+    attendees: original.attendees ?? [],
+    repeat: repeatForm.read(original.recurrence, initialTimes.start.day, startZone),
+    reminders: original.reminders && reminderRows.fromReminders(original.reminders),
+    location: original.location ?? "",
+    description: original.description ?? "",
+  }))
+  const [error, setError] = useState("")
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm(previous => ({ ...previous, [key]: value }))
   const calendarId = calendars.some(calendar => calendar.id === form.calendarId)
     ? form.calendarId
     : (defaultCalendarId ?? "")
 
-  const draft = (): EventDraft => {
-    const startAt = form.allDay ? atHour(form.startDay, 0) : atTime(form.startDay, form.startTime)
-    let endAt = form.allDay
-      ? atHour(addDays(form.endDay, 1), 0)
-      : atTime(form.startDay, form.endTime)
-    // An end time before the start means the event runs past midnight.
-    if (!form.allDay && endAt <= startAt) endAt = atTime(addDays(form.startDay, 1), form.endTime)
-    return {
-      calendarId,
-      title: form.title.trim() || "(No title)",
-      start: startAt,
-      end: endAt,
-      allDay: form.allDay,
-      reminders: fromReminderRows(form.reminders),
-      location: form.location.trim() || undefined,
-      description: form.description.trim() ? form.description : undefined,
-      attendees: form.attendees,
-    }
+  /** Keep the existing date span when the start date moves. */
+  const setStartDay = (day: string) => {
+    if (!day) return
+    setForm(previous => ({
+      ...previous,
+      startDay: day,
+      endDay: previous.endDay ? addDays(previous.endDay, daysBetween(previous.startDay, day)) : day,
+    }))
+  }
+
+  /** Convert between an all-day date range and a timed range with the same displayed days. */
+  const setAllDay = (allDay: boolean) => {
+    setForm(previous => ({
+      ...previous,
+      allDay,
+      endDay: previous.endDay < previous.startDay ? previous.startDay : previous.endDay,
+      ...(allDay || !allDayAtStart ? {} : { startTime: "09:00", endTime: "10:00" }),
+    }))
+  }
+
+  const timeFor = (edge: "start" | "end") => {
+    const day = edge === "start" ? form.startDay : form.endDay
+    const time = edge === "start" ? form.startTime : form.endTime
+    const zone = edge === "start" ? form.startZone : form.endZone
+    const previous = initialTimes[edge]
+    if (
+      form.allDay === allDayAtStart &&
+      day === previous.day &&
+      time === previous.time &&
+      zone === (edge === "start" ? startZone : endZone)
+    )
+      return original[edge]
+    if (form.allDay) return fromDayKey(edge === "start" ? day : addDays(day, 1))
+    return new Date(
+      Temporal.PlainDateTime.from(`${day}T${time}`).toZonedDateTime(zone).epochMilliseconds,
+    )
   }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (calendarId) onSave(draft())
+    if (!calendarId) return
+    const start = timeFor("start")
+    const end = timeFor("end")
+    if (end <= start) {
+      setError("End must be after start.")
+      return
+    }
+    const recurrence = repeatForm.write(form.repeat, form.startDay, form.startZone, form.allDay)
+    onSave({
+      calendarId,
+      title: form.title.trim() || "(No title)",
+      start,
+      end,
+      allDay: form.allDay,
+      recurrence,
+      attendees: form.attendees,
+      startTimeZone: form.allDay
+        ? undefined
+        : !event || form.startZone !== startZone || allDayAtStart
+          ? form.startZone
+          : event.startTimeZone,
+      endTimeZone: form.allDay
+        ? undefined
+        : !event || form.endZone !== endZone || allDayAtStart
+          ? form.endZone
+          : event.endTimeZone,
+      reminders: reminderRows.toReminders(form.reminders),
+      location: form.location.trim() || undefined,
+      description: form.description.trim() ? form.description : undefined,
+    })
   }
 
   return (
@@ -79,6 +140,86 @@ export function EventEditor(
           onChange={e => set("title", e.target.value)}
           className={cn(field, "text-[15px] font-medium")}
         />
+        <div className="flex flex-col gap-3 sm:max-w-[480px]">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 flex-col gap-2">
+              <Row label={form.allDay ? "From" : "Start date"}>
+                <input
+                  type="date"
+                  required
+                  value={form.startDay}
+                  onChange={e => setStartDay(e.target.value)}
+                  className={field}
+                />
+              </Row>
+              {!form.allDay && (
+                <Row label="Start">
+                  <input
+                    type="time"
+                    required
+                    value={form.startTime}
+                    onChange={e => set("startTime", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <Row label={form.allDay ? "To" : "End date"}>
+                <input
+                  type="date"
+                  required
+                  value={form.endDay}
+                  min={form.allDay ? form.startDay : undefined}
+                  onChange={e => set("endDay", e.target.value)}
+                  className={field}
+                />
+              </Row>
+              {!form.allDay && (
+                <Row label="End">
+                  <input
+                    type="time"
+                    required
+                    value={form.endTime}
+                    onChange={e => set("endTime", e.target.value)}
+                    className={field}
+                  />
+                </Row>
+              )}
+            </div>
+          </div>
+          {error && (
+            <p role="alert" className="text-xs text-red-700">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-[13px]">
+              <input
+                type="checkbox"
+                checked={form.allDay}
+                onChange={e => setAllDay(e.target.checked)}
+                className="accent-stone-900"
+              />
+              All day
+            </label>
+            {!form.allDay && (
+              <TimeZoneFields
+                start={form.startZone}
+                end={form.endZone}
+                onChange={(startZone, endZone) =>
+                  setForm(previous => ({ ...previous, startZone, endZone }))
+                }
+              />
+            )}
+          </div>
+          <RepeatFields
+            day={form.startDay}
+            repeat={form.repeat}
+            onChange={repeat => set("repeat", repeat)}
+          />
+        </div>
+        <hr className="border-stone-200" />
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
           <div className="flex min-w-0 flex-col gap-3">
             <Row label="Calendar">
@@ -99,66 +240,6 @@ export function EventEditor(
               <p className="text-xs text-stone-600">
                 Show a writable calendar in the sidebar to save.
               </p>
-            )}
-            <label className="flex items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                checked={form.allDay}
-                onChange={e => set("allDay", e.target.checked)}
-                className="accent-stone-900"
-              />
-              All day
-            </label>
-            {form.allDay ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Row label="From">
-                  <input
-                    type="date"
-                    value={form.startDay}
-                    onChange={e => set("startDay", e.target.value)}
-                    className={field}
-                  />
-                </Row>
-                <Row label="To">
-                  <input
-                    type="date"
-                    value={form.endDay}
-                    onChange={e => set("endDay", e.target.value)}
-                    className={field}
-                  />
-                </Row>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_auto_auto]">
-                <div className="max-sm:col-span-2">
-                  <Row label="Date">
-                    <input
-                      type="date"
-                      value={form.startDay}
-                      onChange={e => set("startDay", e.target.value)}
-                      className={field}
-                    />
-                  </Row>
-                </div>
-                <Row label="Start">
-                  <input
-                    type="time"
-                    step={300}
-                    value={form.startTime}
-                    onChange={e => set("startTime", e.target.value)}
-                    className={field}
-                  />
-                </Row>
-                <Row label="End">
-                  <input
-                    type="time"
-                    step={300}
-                    value={form.endTime}
-                    onChange={e => set("endTime", e.target.value)}
-                    className={field}
-                  />
-                </Row>
-              </div>
             )}
             <Row label="Location">
               <input
@@ -213,14 +294,14 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Format a moment as an `HH:MM` value for a time input. */
-const timeOf = (date: Date) =>
-  `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
-
-/** Combine a day and an `HH:MM` time. */
-const atTime = (day: string, time: string) => {
-  const [hours, minutes] = time.split(":").map(Number)
-  return atHour(day, hours + minutes / 60)
+/** Show a date and wall-clock time in the editor. */
+const fieldsFor = (date: Date, zone: string, allDay: boolean, end: boolean) => {
+  if (allDay) return { day: addDays(toDayKey(date), end ? -1 : 0), time: "09:00" }
+  const zoned = zonedDateTime(date, zone)
+  return {
+    day: zoned.toPlainDate().toString(),
+    time: zoned.toPlainTime().toString({ smallestUnit: "minute" }),
+  }
 }
 
 type Props = {

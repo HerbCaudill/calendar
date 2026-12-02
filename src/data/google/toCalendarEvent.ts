@@ -22,6 +22,9 @@ export function toCalendarEvent(
     location: event.location,
     description: event.description ? toPlainText(event.description) : undefined,
     ...(event.reminders?.useDefault === false && { reminders: event.reminders.overrides ?? [] }),
+    ...(event.recurrence && { recurrence: event.recurrence }),
+    ...(event.start.timeZone && { startTimeZone: event.start.timeZone }),
+    ...(event.end.timeZone && { endTimeZone: event.end.timeZone }),
     conferenceUrl: conferenceUrlOf(event),
     attendees: event.attendees?.map((guest): Attendee => ({
       name: guest.displayName ?? guest.email ?? "Guest",

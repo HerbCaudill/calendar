@@ -157,6 +157,8 @@ export function createGoogleSource(
       return toCalendarEvent(draft.calendarId, created) ?? { id: created.id, ...draft }
     },
 
+    readEventForEditing: editor.readEventForEditing,
+
     updateEvent: (event, changes, scope) =>
       writeThenSync(event.calendarId, () => editor.updateEvent(event, changes, scope)),
 
