@@ -1,14 +1,17 @@
-import { selectDay, type DayItems } from "@/data/selectDay"
+import { selectDay, type DayItems, type ShownEvent } from "@/data/selectDay"
+import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
+import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
 import type { CalendarStore } from "@/data/createCalendarStore"
-import { addDays, formatDay, formatTime, toDayKey, type DayKey } from "@/lib/dates"
+import { addDays, formatDay, formatTime, fromDayKey, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { AllDayChip } from "./AllDayChip"
 import { BusyBar } from "./BusyBar"
 import { Dot } from "./Dot"
+import { EventPopover } from "./EventPopover"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
 
@@ -34,61 +37,80 @@ export function MonthView(
   )
   const today = toDayKey(now)
   const focusMonth = focus.slice(0, 7)
+  const [selection, setSelection] = useState<{ day: DayKey; key: string } | null>(null)
+  const selectedItems = selection && selectDay(data, selection.day, settings)
+  const selected =
+    selectedItems &&
+    [...selectedItems.allDay, ...selectedItems.timed].find(event => event.key === selection.key)
+  const deselect = () => setSelection(null)
+  const editOnDoubleClick = useDoubleClickEdit(deselect)
+  useEventHotkeys(selected ? selected.event : undefined, deselect)
 
   useEffect(() => void store.ensureDays(weeks[0], addDays(weeks.at(-1)!, 6)), [store, weeks])
 
   return (
-    <div
-      ref={scrollRef}
-      data-testid="month-scroller"
-      className="absolute inset-0 snap-y snap-mandatory overflow-y-auto overscroll-none"
-      style={{ scrollPaddingTop: WEEKDAYS }}
-    >
+    <div className="absolute inset-0">
       <div
-        className="sticky top-0 z-10 flex border-b border-stone-200 bg-white"
-        style={{ paddingLeft: GUTTER, height: WEEKDAYS }}
+        ref={scrollRef}
+        data-testid="month-scroller"
+        className="absolute inset-0 snap-y snap-mandatory overflow-y-auto overscroll-none"
+        style={{ scrollPaddingTop: WEEKDAYS }}
       >
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(name => (
-          <div key={name} className="flex-1 px-2.5 py-1.5 text-xs font-medium text-stone-500">
-            {name}
-          </div>
-        ))}
-      </div>
-      {weeks.map(week => {
-        const days = Array.from({ length: 7 }, (_, i) => addDays(week, i))
-        const first = days.find(day => day.endsWith("-01"))
-        return (
-          <div
-            key={week}
-            className="flex snap-start border-b border-stone-200"
-            style={{ height: rowHeight }}
-          >
-            <div className="relative flex-none" style={{ width: GUTTER }}>
-              {first && (
-                <span
-                  className={cn(
-                    "absolute top-2.5 left-2.5 rotate-180 text-xs font-semibold [writing-mode:vertical-rl]",
-                    first.slice(0, 7) === focusMonth ? "text-stone-900" : "text-stone-400",
-                  )}
-                >
-                  {formatDay(first, "month")}
-                </span>
-              )}
+        <div
+          className="sticky top-0 z-10 flex border-b border-stone-200 bg-white"
+          style={{ paddingLeft: GUTTER, height: WEEKDAYS }}
+        >
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(name => (
+            <div key={name} className="flex-1 px-2.5 py-1.5 text-xs font-medium text-stone-500">
+              {name}
             </div>
-            {days.map(day => (
-              <MonthDay
-                key={day}
-                day={day}
-                items={selectDay(data, day, settings)}
-                isToday={day === today}
-                inFocusMonth={day.slice(0, 7) === focusMonth}
-                rowHeight={rowHeight}
-                store={store}
-              />
-            ))}
-          </div>
-        )
-      })}
+          ))}
+        </div>
+        {weeks.map(week => {
+          const days = Array.from({ length: 7 }, (_, i) => addDays(week, i))
+          const first = days.find(day => day.endsWith("-01"))
+          return (
+            <div
+              key={week}
+              className="flex snap-start border-b border-stone-200"
+              style={{ height: rowHeight }}
+            >
+              <div className="relative flex-none" style={{ width: GUTTER }}>
+                {first && (
+                  <span
+                    className={cn(
+                      "absolute top-2.5 left-2.5 rotate-180 text-xs font-semibold [writing-mode:vertical-rl]",
+                      first.slice(0, 7) === focusMonth ? "text-stone-900" : "text-stone-400",
+                    )}
+                  >
+                    {formatDay(first, "month")}
+                  </span>
+                )}
+              </div>
+              {days.map(day => (
+                <MonthDay
+                  key={day}
+                  day={day}
+                  items={selectDay(data, day, settings)}
+                  isToday={day === today}
+                  inFocusMonth={day.slice(0, 7) === focusMonth}
+                  rowHeight={rowHeight}
+                  store={store}
+                  onSelect={key => setSelection({ day, key })}
+                  onDoubleClick={editOnDoubleClick}
+                />
+              ))}
+            </div>
+          )
+        })}
+      </div>
+      {selected && selection && (
+        <EventPopover
+          event={selected}
+          onClose={deselect}
+          left={fromDayKey(selection.day).getDay() >= 4}
+        />
+      )}
     </div>
   )
 }
@@ -101,6 +123,8 @@ function MonthDay({
   inFocusMonth,
   rowHeight,
   store,
+  onSelect,
+  onDoubleClick,
 }: {
   day: DayKey
   items: DayItems
@@ -108,27 +132,42 @@ function MonthDay({
   inFocusMonth: boolean
   rowHeight: number
   store: CalendarStore
+  onSelect: (key: string) => void
+  onDoubleClick: (event: ShownEvent) => void
 }) {
   const drop = useTaskDrop(store, day)
   const isFirst = day.endsWith("-01")
   const busyStripes = items.stripes.filter(stripe => stripe.intervals.length)
   const entries = [
-    ...items.allDay.map(event => <AllDayChip key={event.key} event={event} />),
-    ...items.tasks.map(task => <TaskItem key={task.id} task={task} />),
-    ...items.timed.map(event => (
-      <div
+    ...items.allDay.map(event => (
+      <AllDayChip
         key={event.key}
-        title={`${event.title} · ${event.source}`}
-        className={cn(
-          "flex items-center gap-[5px] text-[11.5px] leading-[17px]",
-          inFocusMonth ? "text-stone-900" : "text-stone-500",
-        )}
-      >
-        <Dot color={event.color} />
-        <span className="flex-none text-stone-400 tabular-nums">{formatTime(event.start)}</span>
-        <span className="truncate">{event.busy ? `${event.title} · busy` : event.title}</span>
-      </div>
+        event={event}
+        onClick={() => onSelect(event.key)}
+        onDoubleClick={() => onDoubleClick(event)}
+      />
     )),
+    ...items.tasks.map(task => <TaskItem key={task.id} task={task} />),
+    ...items.timed.map(event => {
+      const Element = event.busy ? "div" : "button"
+      return (
+        <Element
+          key={event.key}
+          type={event.busy ? undefined : "button"}
+          title={`${event.title} · ${event.source}`}
+          onClick={event.busy ? undefined : () => onSelect(event.key)}
+          onDoubleClick={event.busy ? undefined : () => onDoubleClick(event)}
+          className={cn(
+            "flex min-w-0 items-center gap-[5px] text-left text-[11.5px] leading-[17px] focus-visible:outline-2 focus-visible:outline-stone-400",
+            inFocusMonth ? "text-stone-900" : "text-stone-500",
+          )}
+        >
+          <Dot color={event.color} />
+          <span className="flex-none text-stone-400 tabular-nums">{formatTime(event.start)}</span>
+          <span className="truncate">{event.busy ? `${event.title} · busy` : event.title}</span>
+        </Element>
+      )
+    }),
   ]
   const room = Math.max(
     1,

@@ -19,6 +19,7 @@ export function DayColumn(
     selectedKey,
     preview,
     onSelect,
+    onDoubleClick,
     onEventPointerDown,
     onEmptyPointerDown,
   }: Props,
@@ -69,6 +70,7 @@ export function DayColumn(
             selected={item.key === selectedKey}
             dragging={item.key === preview?.key}
             onSelect={() => onSelect(item.key)}
+            onDoubleClick={() => onDoubleClick(item)}
             onPointerDown={(e, mode) => onEventPointerDown(e, item, mode)}
             style={{
               top: top + 1,
@@ -120,6 +122,7 @@ function EventBlock({
   dragging,
   style,
   onSelect,
+  onDoubleClick,
   onPointerDown,
 }: {
   event: ShownEvent
@@ -127,6 +130,7 @@ function EventBlock({
   dragging: boolean
   style: CSSProperties
   onSelect: () => void
+  onDoubleClick: () => void
   onPointerDown: (event: PointerEvent, mode: "move" | "resize") => void
 }) {
   const short = (style.height as number) < 35
@@ -141,6 +145,7 @@ function EventBlock({
       aria-pressed={interactive ? selected : undefined}
       title={`${label} · ${event.source}`}
       onPointerDown={interactive ? e => onPointerDown(e, "move") : e => e.stopPropagation()}
+      onDoubleClick={interactive ? onDoubleClick : undefined}
       onKeyDown={e => {
         if (interactive && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault()
@@ -247,6 +252,8 @@ type Props = {
   preview?: Preview
   /** Select an event from the keyboard. */
   onSelect: (key: string) => void
+  /** Open a writable event for editing. */
+  onDoubleClick: (event: ShownEvent) => void
   /** Start dragging an event or its bottom edge. */
   onEventPointerDown: (event: PointerEvent, shown: ShownEvent, mode: "move" | "resize") => void
   /** Start sweeping out a new event. */

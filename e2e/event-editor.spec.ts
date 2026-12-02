@@ -16,6 +16,40 @@ test("offers only visible writable calendars for new events", async ({ page }) =
   await expect(calendars).toHaveValue("personal")
 })
 
+test("opens details on click and the editor on double-click", async ({ page }) => {
+  await openCalendar(page)
+  const event = page.getByRole("button", { name: "Calendar design review, 17:00–18:00" })
+  const details = page.getByRole("article", { name: "Calendar design review" })
+  await event.click()
+  await expect(details).toBeVisible()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
+  await event.dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue("Calendar design review")
+  await page.keyboard.press("Escape")
+  await expect(details).toHaveCount(0)
+})
+
+test("opens an event directly from the agenda and month", async ({ page }) => {
+  await openCalendar(page)
+  await page.keyboard.press("a")
+  await page.getByRole("button", { name: /Dentist/ }).dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue("Dentist")
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("m")
+  await page.getByRole("button", { name: /Dentist/ }).dblclick()
+  await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue("Dentist")
+})
+
+test("keeps a read-only event in details on double-click", async ({ page }) => {
+  await openCalendar(page)
+  await page.keyboard.press("n")
+  await page.getByText("Constitution Day", { exact: true }).dblclick()
+  await expect(page.getByRole("article", { name: "Constitution Day" })).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */

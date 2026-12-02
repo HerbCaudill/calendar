@@ -1,4 +1,5 @@
 import { selectDay, type DayItems, type ShownEvent, type Stripe } from "@/data/selectDay"
+import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useHotkeys } from "@/hooks/useHotkeys"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
@@ -180,7 +181,7 @@ function AgendaDay({
   today: DayKey
   now: Date
   selectedKey: string | null
-  onSelect: (key: string) => void
+  onSelect: (key: string | null) => void
   store: CalendarStore
 }) {
   const drop = useTaskDrop(store, day)
@@ -243,8 +244,9 @@ function AgendaEvent({
   event: ShownEvent
   past: boolean
   selected: boolean
-  onSelect: (key: string) => void
+  onSelect: (key: string | null) => void
 }) {
+  const editOnDoubleClick = useDoubleClickEdit(() => onSelect(null))
   const content = (
     <>
       <span className="w-[92px] flex-none pt-px text-[12.5px] text-stone-500 tabular-nums">
@@ -275,6 +277,7 @@ function AgendaEvent({
       data-event={event.key}
       aria-pressed={selected}
       onClick={() => onSelect(event.key)}
+      onDoubleClick={() => editOnDoubleClick(event)}
       className={cn(
         className,
         "hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-400",

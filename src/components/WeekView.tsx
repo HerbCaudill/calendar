@@ -1,19 +1,20 @@
-import { selectDay, type DayItems } from "@/data/selectDay"
+import { selectDay, type DayItems, type ShownEvent } from "@/data/selectDay"
 import { sunTimes } from "@/data/weather/sunTimes"
 import type { HourWeather, Position, Weather } from "@/data/weather/types"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
+import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useGridDrag } from "@/hooks/useGridDrag"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
 import type { CalendarStore } from "@/data/createCalendarStore"
-import { addDays, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
+import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { AllDayChip } from "./AllDayChip"
 import { DayColumn } from "./DayColumn"
-import { EventDetail } from "./EventDetail"
+import { EventPopover } from "./EventPopover"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
 import { WeatherStrip } from "./WeatherStrip"
@@ -65,10 +66,11 @@ export function WeekView(
   const showWeather = settings.showWeather
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selected = useMemo(
-    () => items.flatMap(i => i.timed).find(e => e.key === selectedKey),
+    () => items.flatMap(i => [...i.allDay, ...i.timed]).find(e => e.key === selectedKey),
     [items, selectedKey],
   )
   const deselect = useCallback(() => setSelectedKey(null), [])
+  const editOnDoubleClick = useDoubleClickEdit(deselect)
   useEventHotkeys(selected?.event, deselect)
   const { preview, startEventDrag, startCreateDrag } = useGridDrag({
     hourPx: HOUR_PX,
@@ -100,6 +102,8 @@ export function WeekView(
                 showWeather={showWeather}
                 weather={weather.get(day)}
                 store={store}
+                onSelect={setSelectedKey}
+                onDoubleClick={editOnDoubleClick}
               />
             ))}
           </div>
@@ -117,6 +121,7 @@ export function WeekView(
                 selectedKey={selectedKey}
                 preview={preview && day === previewDay ? preview : undefined}
                 onSelect={setSelectedKey}
+                onDoubleClick={editOnDoubleClick}
                 onEventPointerDown={(e, shown, mode) => startEventDrag(e, shown, day, mode)}
                 onEmptyPointerDown={e => {
                   deselect()
@@ -128,9 +133,12 @@ export function WeekView(
         </div>
       </div>
       {selected && (
-        <div className="absolute top-3 right-4 z-30 max-h-[calc(100%-1.5rem)] w-[360px] overflow-y-auto rounded-[10px] shadow-[0_8px_30px_rgb(28_25_23/0.14)]">
-          <EventDetail event={selected} onClose={deselect} />
-        </div>
+        <EventPopover
+          event={selected}
+          onClose={deselect}
+          left={daysBetween(leadingDay, toDayKey(selected.start)) >= daysPerView / 2}
+          bottom={daysPerView === 1 && (selected.allDay || selected.start.getHours() < 14)}
+        />
       )}
     </div>
   )
@@ -146,6 +154,8 @@ function DayHeader({
   showWeather,
   weather,
   store,
+  onSelect,
+  onDoubleClick,
 }: {
   day: DayKey
   isToday: boolean
@@ -155,6 +165,8 @@ function DayHeader({
   showWeather: boolean
   weather?: HourWeather[]
   store: CalendarStore
+  onSelect: (key: string) => void
+  onDoubleClick: (event: ShownEvent) => void
 }) {
   const drop = useTaskDrop(store, day)
   return (
@@ -193,7 +205,12 @@ function DayHeader({
       </div>
       <div className="flex flex-col gap-px px-1.5 pt-1" style={{ height: allDayHeight }}>
         {items.allDay.map(event => (
-          <AllDayChip key={event.key} event={event} />
+          <AllDayChip
+            key={event.key}
+            event={event}
+            onClick={() => onSelect(event.key)}
+            onDoubleClick={() => onDoubleClick(event)}
+          />
         ))}
         {items.tasks.map(task => (
           <TaskItem key={task.id} task={task} />
