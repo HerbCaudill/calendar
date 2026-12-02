@@ -168,7 +168,7 @@ function SourceRow({
   return (
     <div
       className={cn(
-        "flex h-[28px] items-center gap-[9px] text-[13px]",
+        "group/row relative flex h-[28px] items-center gap-[9px] text-[13px]",
         hidden ? "text-stone-400" : "text-stone-900",
       )}
     >
@@ -199,18 +199,20 @@ function SourceRow({
           {name}
         </span>
       )}
-      {onUnpin && (
-        <button
-          type="button"
-          onClick={onUnpin}
-          aria-label={`Unpin ${name}`}
-          title={`Unpin ${name}`}
-          className="flex h-full w-5 flex-none items-center justify-center rounded text-stone-500 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-400"
-        >
-          <IconPinnedOff size={14} aria-hidden />
-        </button>
-      )}
-      <ModeSwitch name={name} mode={mode} onChange={onModeChange} />
+      <span className={cn("flex h-full items-center gap-[9px]", onUnpin && revealOnHover)}>
+        {onUnpin && (
+          <button
+            type="button"
+            onClick={onUnpin}
+            aria-label={`Unpin ${name}`}
+            title={`Unpin ${name}`}
+            className="flex h-full w-5 flex-none items-center justify-center rounded text-stone-500 hover:bg-stone-100 hover:text-stone-900 focus-visible:outline-2 focus-visible:outline-stone-400"
+          >
+            <IconPinnedOff size={14} aria-hidden />
+          </button>
+        )}
+        <ModeSwitch name={name} mode={mode} onChange={onModeChange} />
+      </span>
     </div>
   )
 }
@@ -253,6 +255,13 @@ function LayerSwitch({
     </button>
   )
 }
+
+/**
+ * On devices that can hover, lays a calendar's tools over the end of its row, so the name gets the
+ * full width, and hides them until the row is hovered or focused.
+ */
+const revealOnHover =
+  "[@media(hover:hover)]:absolute [@media(hover:hover)]:right-0 [@media(hover:hover)]:bg-white [@media(hover:hover)]:pl-2 [@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100"
 
 type Props = {
   /** Loaded calendar data. */

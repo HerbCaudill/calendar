@@ -67,6 +67,22 @@ test("hides events when their calendar is unpinned and brings them back when add
   await expect(dentist).toBeVisible()
 })
 
+test("shows a calendar's pin and visibility tools only on hover or focus", async ({ page }) => {
+  await openCalendar(page)
+  const calendars = page.getByRole("region", { name: "Calendars" })
+  const herb = calendars.getByRole("radiogroup", { name: "Herb display" })
+  // The tools fade in together, so check the opacity of the wrapper that holds them.
+  const tools = calendars.getByRole("button", { name: "Unpin Herb" }).locator("..")
+
+  await page.mouse.move(800, 400)
+  await expect(tools).toHaveCSS("opacity", "0")
+  await calendars.getByText("Herb", { exact: true }).hover({ position: { x: 2, y: 2 } })
+  await expect(tools).toHaveCSS("opacity", "1")
+  await page.mouse.move(800, 400)
+  await herb.getByRole("radio", { name: "Events" }).focus()
+  await expect(tools).toHaveCSS("opacity", "1")
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */
