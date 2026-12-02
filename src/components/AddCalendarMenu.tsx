@@ -9,6 +9,11 @@ export function AddCalendarMenu(
   /** Component props. */
   { calendars, onSelect, triggerRef }: Props,
 ) {
+  const people = calendars
+    .filter(calendar => calendar.kind === "person")
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+  const orderedCalendars = [...people, ...calendars.filter(calendar => calendar.kind !== "person")]
+
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger
@@ -22,8 +27,8 @@ export function AddCalendarMenu(
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={4} className="z-50">
           <Menu.Popup className="max-h-[min(18rem,var(--available-height))] w-(--anchor-width) overflow-y-auto overscroll-contain rounded-md border border-stone-200 bg-white p-1 text-[13px] text-stone-900 shadow-md outline-none">
-            {calendars.length > 0 ? (
-              calendars.map(({ id, name, color }) => (
+            {orderedCalendars.length > 0 ? (
+              orderedCalendars.map(({ id, name, color }) => (
                 <Menu.Item
                   key={id}
                   label={name}

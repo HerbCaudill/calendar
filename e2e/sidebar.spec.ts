@@ -32,7 +32,15 @@ test("pins a calendar from the keyboard and remembers pin and visibility choices
   await page.keyboard.press("Escape")
   await expect(add).toBeFocused()
   await add.press("ArrowDown")
-  await expect(page.getByRole("menuitem", { name: "Holidays in US" })).toBeFocused()
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Ashe",
+    "Brent",
+    "Leslie",
+    "Lynne",
+    "Shane",
+    "Holidays in US",
+  ])
+  await expect(page.getByRole("menuitem", { name: "Ashe" })).toBeFocused()
   await page.keyboard.type("ly")
   await expect(item).toBeFocused()
   await page.keyboard.press("Enter")
