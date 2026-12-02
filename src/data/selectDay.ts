@@ -1,5 +1,6 @@
 import type { DayKey } from "@/lib/dates"
 import type { CalendarData } from "./CalendarData"
+import { displayModeOf } from "./displayModeOf"
 import { mergeIntervals } from "./mergeIntervals"
 import type { Calendar, CalendarEvent, DisplayMode, Group, Interval, SnoozedTask } from "./types"
 
@@ -15,7 +16,6 @@ export function selectDay(
   const events = data.eventsByDay.get(day) ?? []
   const busy = data.busyByDay.get(day) ?? {}
   const byId = new Map(data.calendars.map(c => [c.id, c]))
-  const modeOf = (id: string) => settings.modes[id] ?? "detailed"
 
   const shown: ShownEvent[] = []
   const seen = new Set<string>()
@@ -59,14 +59,18 @@ export function selectDay(
       ? (busy[calendar.id] ?? [])
       : events.filter(e => e.calendarId === calendar.id && !e.allDay && !e.transparent)
 
-  for (const calendar of data.calendars.filter(c => c.kind === "mine")) {
-    const mode = modeOf(calendar.id)
+  // Herb's own calendars first, so an event he shares with someone shows in his color.
+  const ordered = [...data.calendars].sort(
+    (a, b) => Number(a.kind === "person") - Number(b.kind === "person"),
+  )
+  for (const calendar of ordered) {
+    const mode = displayModeOf(settings.modes, calendar)
     if (mode === "detailed") showDetailed(calendar, calendar.color, calendar.name)
     if (mode === "busy") stripes.push(stripe(calendar, busyTimes(calendar)))
   }
 
   for (const group of settings.groups) {
-    const mode = modeOf(group.id)
+    const mode = displayModeOf(settings.modes, group)
     const members = group.calendarIds.flatMap(id => byId.get(id) ?? [])
     if (mode === "detailed")
       for (const member of members) showDetailed(member, group.color, group.name)
@@ -95,7 +99,7 @@ const stripe = (
 
 /** Display choices that decide what each day shows. */
 export type DisplaySettings = {
-  /** Display mode per calendar or group ID; calendars without one are detailed. */
+  /** Display mode per calendar or group ID; see displayModeOf for the defaults. */
   modes: Record<string, DisplayMode>
   /** User-defined groups. */
   groups: Group[]

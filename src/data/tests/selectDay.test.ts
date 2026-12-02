@@ -115,3 +115,24 @@ describe("selectDay busy times", () => {
     expect(shown.stripes[0].intervals).toEqual([{ start: at(17), end: at(18) }])
   })
 })
+
+describe("selectDay for people", () => {
+  it("leaves other people's calendars out unless they're switched on", () => {
+    const shown = selectDay(data, DAY, settings({ herb: "hidden", team: "hidden" }))
+    expect(shown.timed).toEqual([])
+  })
+
+  it("shows a person's events or busy times on their own, outside any group", () => {
+    const detailed = selectDay(
+      data,
+      DAY,
+      settings({ herb: "hidden", team: "hidden", leslie: "detailed" }),
+    )
+    expect(detailed.timed.map(e => [e.title, e.source])).toEqual([
+      ["onboarding", "Leslie"],
+      ["standup", "Leslie"],
+    ])
+    const busy = selectDay(data, DAY, settings({ herb: "hidden", team: "hidden", shane: "busy" }))
+    expect(busy.stripes.map(s => s.name)).toEqual(["Shane"])
+  })
+})

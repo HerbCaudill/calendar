@@ -1,4 +1,5 @@
 import type { CalendarData } from "@/data/CalendarData"
+import { displayModeOf } from "@/data/displayModeOf"
 import type { DisplayMode, Group } from "@/data/types"
 import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
@@ -32,7 +33,8 @@ export function Sidebar(
     onSettingsChange({ groups: settings.groups.filter(g => g.id !== id) })
     setEditing(null)
   }
-  const modeOf = (id: string) => settings.modes[id] ?? "detailed"
+  const modeOf = (source: { id: string; kind?: "mine" | "person" }) =>
+    displayModeOf(settings.modes, source)
 
   return (
     <nav
@@ -47,11 +49,25 @@ export function Sidebar(
             key={calendar.id}
             name={calendar.name}
             color={calendar.color}
-            mode={modeOf(calendar.id)}
+            mode={modeOf(calendar)}
             onModeChange={mode => onModeChange(calendar.id, mode)}
           />
         ))}
       </Section>
+
+      {people.length > 0 && (
+        <Section title="People">
+          {people.map(person => (
+            <SourceRow
+              key={person.id}
+              name={person.name}
+              color={person.color}
+              mode={modeOf(person)}
+              onModeChange={mode => onModeChange(person.id, mode)}
+            />
+          ))}
+        </Section>
+      )}
 
       <Section title="Groups">
         {settings.groups.map(group => (
@@ -60,7 +76,7 @@ export function Sidebar(
             name={group.name}
             color={group.color}
             square
-            mode={modeOf(group.id)}
+            mode={modeOf(group)}
             onModeChange={mode => onModeChange(group.id, mode)}
             onEdit={() => setEditing(group)}
           />
