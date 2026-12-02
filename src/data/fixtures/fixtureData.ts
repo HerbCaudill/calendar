@@ -9,7 +9,15 @@ import type { Calendar, Group, SnoozedTask } from "../types"
 /** The fictional calendars, groups, events and tasks. */
 export const fixtureData: FixtureData = {
   calendars: [
-    { id: "herb", name: "Herb", color: "#2563eb", access: "events", kind: "mine", writable: true },
+    {
+      id: "herb",
+      name: "Herb",
+      color: "#2563eb",
+      access: "events",
+      kind: "mine",
+      writable: true,
+      primary: true,
+    },
     {
       id: "personal",
       name: "Personal",

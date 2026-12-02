@@ -14,6 +14,8 @@ export type Calendar = {
   kind: "mine" | "person"
   /** Whether Herb can add and change events. */
   writable?: boolean
+  /** Whether this is the signed-in user's primary calendar. */
+  primary?: boolean
 }
 
 /** A user-defined synthetic calendar made of other people's calendars. */

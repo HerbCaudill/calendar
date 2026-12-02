@@ -44,7 +44,7 @@ export function App(
   // Today when it's on screen, otherwise the focused day.
   const todayOffset = daysBetween(leadingDay, today)
   const currentDay = todayOffset >= 0 && todayOffset < spanOf(view) ? today : focus
-  const { editing, dialogs } = useEventEditing(store, data.calendars, currentDay, now)
+  const { editing, dialogs } = useEventEditing(store, data.calendars, settings, currentDay, now)
 
   const goTo = useCallback(
     (day: DayKey, smooth = false) => {

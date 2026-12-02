@@ -200,6 +200,7 @@ const toCalendar = (entry: GoogleCalendarListEntry): Calendar => {
     access: entry.accessRole === "freeBusyReader" ? "freeBusy" : "events",
     kind: person ? "person" : "mine",
     writable: entry.accessRole === "owner" || entry.accessRole === "writer",
+    ...(entry.primary && { primary: true }),
   }
 }
 

@@ -2,9 +2,11 @@ import type { Editing } from "@/components/EditingContext"
 import { EventEditor } from "@/components/EventEditor"
 import { ScopeDialog } from "@/components/ScopeDialog"
 import type { CalendarStore } from "@/data/createCalendarStore"
+import { displayModeOf } from "@/data/displayModeOf"
 import type { Calendar, CalendarEvent, EventDraft, RecurrenceScope } from "@/data/types"
 import { atHour, type DayKey } from "@/lib/dates"
 import { useMemo, useState } from "react"
+import type { Settings } from "./useSettings"
 
 /** Own the event editor and confirmation dialogs, and turn their results into store edits. */
 export function useEventEditing(
@@ -12,6 +14,8 @@ export function useEventEditing(
   store: CalendarStore,
   /** Every calendar. */
   calendars: Calendar[],
+  /** Which calendars appear and show events or busy time. */
+  { modes, calendarPins }: Pick<Settings, "modes" | "calendarPins">,
   /** The day a new event goes on unless times are given. */
   defaultDay: DayKey,
   /** The current time, for a new event's default start. */
@@ -19,6 +23,9 @@ export function useEventEditing(
 ) {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const writable = useMemo(() => calendars.filter(c => c.writable), [calendars])
+  const destinations = writable.filter(
+    calendar => calendarPins[calendar.id] !== false && displayModeOf(modes, calendar) !== "hidden",
+  )
   const close = () => setDialog(null)
 
   /** Save changes, first asking which occurrences when the event repeats. */
@@ -49,7 +56,7 @@ export function useEventEditing(
         event={dialog.event}
         initial={dialog.initial}
         calendars={
-          dialog.event ? calendars.filter(c => c.id === dialog.event!.calendarId) : writable
+          dialog.event ? calendars.filter(c => c.id === dialog.event!.calendarId) : destinations
         }
         onClose={close}
         onSave={draft => {

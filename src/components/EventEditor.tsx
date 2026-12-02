@@ -13,9 +13,10 @@ export function EventEditor(
   const start = event?.start ?? initial.start
   const end = event?.end ?? initial.end
   const allDayAtStart = event?.allDay ?? initial.allDay ?? false
+  const defaultCalendarId = calendars.find(calendar => calendar.primary)?.id ?? calendars[0]?.id
   const [form, setForm] = useState({
     title: event?.title ?? "",
-    calendarId: event?.calendarId ?? initial.calendarId ?? calendars[0]?.id ?? "",
+    calendarId: event?.calendarId ?? initial.calendarId ?? defaultCalendarId ?? "",
     allDay: allDayAtStart,
     startDay: toDayKey(start),
     // All-day ends are exclusive; the form shows the last day.
@@ -27,6 +28,9 @@ export function EventEditor(
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm(previous => ({ ...previous, [key]: value }))
+  const calendarId = calendars.some(calendar => calendar.id === form.calendarId)
+    ? form.calendarId
+    : (defaultCalendarId ?? "")
 
   const draft = (): EventDraft => {
     const startAt = form.allDay ? atHour(form.startDay, 0) : atTime(form.startDay, form.startTime)
@@ -36,7 +40,7 @@ export function EventEditor(
     // An end time before the start means the event runs past midnight.
     if (!form.allDay && endAt <= startAt) endAt = atTime(addDays(form.startDay, 1), form.endTime)
     return {
-      calendarId: form.calendarId,
+      calendarId,
       title: form.title.trim() || "(No title)",
       start: startAt,
       end: endAt,
@@ -48,7 +52,7 @@ export function EventEditor(
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    onSave(draft())
+    if (calendarId) onSave(draft())
   }
 
   return (
@@ -64,9 +68,9 @@ export function EventEditor(
         />
         <Row label="Calendar">
           <select
-            value={form.calendarId}
+            value={calendarId}
             onChange={e => set("calendarId", e.target.value)}
-            disabled={Boolean(event)}
+            disabled={Boolean(event) || calendars.length === 0}
             className={field}
           >
             {calendars.map(calendar => (
@@ -76,6 +80,9 @@ export function EventEditor(
             ))}
           </select>
         </Row>
+        {calendars.length === 0 && (
+          <p className="text-xs text-stone-600">Show a writable calendar in the sidebar to save.</p>
+        )}
         <label className="flex items-center gap-2 text-[13px]">
           <input
             type="checkbox"
@@ -153,7 +160,7 @@ export function EventEditor(
           <button type="button" onClick={onClose} className={buttonStyles.quiet}>
             Cancel
           </button>
-          <button type="submit" className={buttonStyles.primary}>
+          <button type="submit" disabled={!calendarId} className={buttonStyles.primary}>
             Save
           </button>
         </div>
