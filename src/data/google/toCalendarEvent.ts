@@ -42,20 +42,24 @@ const conferenceUrlOf = (event: GoogleEvent) =>
   event.conferenceData?.entryPoints?.find(e => e.entryPointType === "video")?.uri ??
   `${event.location ?? ""} ${event.description ?? ""}`.match(ZOOM_LINK)?.[0]
 
-/** Turn Google's HTML notes into plain text with paragraphs and `- ` bullets. */
-const toPlainText = (html: string) =>
-  html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "\n- ")
-    .replace(/<\/(p|div|ul|ol|h\d)>/gi, "\n\n")
-    .replace(/<[^>]+>/g, "")
+/** Read the escaped Markdown source and convert legacy HTML paragraphs and lists. */
+const toPlainText = (html: string) => {
+  const text = /<\/?[a-z][\w-]*(?:\s|\/?>)/i.test(html)
+    ? html
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<li[^>]*>/gi, "\n- ")
+        .replace(/<\/(p|div|ul|ol|h\d)>/gi, "\n\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim()
+    : html
+  return text
     .replace(/&nbsp;/g, " ")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
+}
 
 const ZOOM_LINK = /https:\/\/[\w.-]*zoom\.us\/[^\s"<>]+/

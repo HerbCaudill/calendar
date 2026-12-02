@@ -23,7 +23,9 @@ export function createGoogleEditor(
   const fields = (changes: Partial<EventDraft>, allDay: boolean): Partial<GoogleEvent> => ({
     ...(changes.title !== undefined && { summary: changes.title }),
     ...(changes.location !== undefined && { location: changes.location }),
-    ...(changes.description !== undefined && { description: changes.description }),
+    ...(Object.hasOwn(changes, "description") && {
+      description: encodeDescription(changes.description ?? ""),
+    }),
     ...(changes.start && { start: time(changes.start, changes.allDay ?? allDay) }),
     ...(changes.end && { end: time(changes.end, changes.allDay ?? allDay) }),
   })
@@ -51,7 +53,7 @@ export function createGoogleEditor(
       return api.post<GoogleEvent>(path(draft.calendarId), {
         summary: draft.title,
         ...(draft.location && { location: draft.location }),
-        ...(draft.description && { description: draft.description }),
+        ...(draft.description && { description: encodeDescription(draft.description) }),
         start: time(draft.start, draft.allDay),
         end: time(draft.end, draft.allDay),
       })
@@ -143,6 +145,10 @@ export function createGoogleEditor(
     },
   }
 }
+
+/** Escape Markdown for Google's HTML description field without losing the source. */
+const encodeDescription = (description: string) =>
+  description.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
 /** Drop UNTIL and COUNT from an RRULE line. */
 const withoutLimit = (rule: string) =>

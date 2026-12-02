@@ -5,7 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { buttonStyles } from "./buttonStyles"
 import { Modal } from "./Modal"
 
-/** Create or edit an event's title, calendar, time, place and notes. */
+/** Create or edit an event's details. */
 export function EventEditor(
   /** Component props. */
   { event, initial, calendars, onSave, onClose }: Props,
@@ -46,7 +46,7 @@ export function EventEditor(
       end: endAt,
       allDay: form.allDay,
       location: form.location.trim() || undefined,
-      description: form.description.trim() || undefined,
+      description: form.description.trim() ? form.description : undefined,
     }
   }
 
@@ -148,9 +148,10 @@ export function EventEditor(
             className={field}
           />
         </Row>
-        <Row label="Notes">
+        <Row label="Description">
           <textarea
             rows={3}
+            placeholder="Markdown supported"
             value={form.description}
             onChange={e => set("description", e.target.value)}
             className={cn(field, "resize-y")}

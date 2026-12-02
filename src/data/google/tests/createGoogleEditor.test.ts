@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest"
 import type { CalendarEvent } from "../../types"
 import type { GoogleApi } from "../createGoogleApi"
 import { createGoogleEditor } from "../createGoogleEditor"
+import { toCalendarEvent } from "../toCalendarEvent"
+import type { GoogleEvent } from "../types"
 
 describe("createGoogleEditor", () => {
   it("creates a timed event with the local time zone", async () => {
@@ -18,6 +20,26 @@ describe("createGoogleEditor", () => {
       start: { dateTime: "2026-12-03T12:00:00.000Z", timeZone: "Europe/Madrid" },
       end: { dateTime: "2026-12-03T13:00:00.000Z", timeZone: "Europe/Madrid" },
     })
+  })
+
+  it("round-trips Markdown and clears a removed description", async () => {
+    const { editor, api } = setup()
+    const description = "**Bring** the `<card>` & the [form](https://example.com/?a=1&b=2)."
+    await editor.createEvent({ ...review, description })
+    const body = vi.mocked(api.post).mock.calls[0][1] as GoogleEvent
+    expect(body.description).toBe(
+      "**Bring** the `&lt;card&gt;` &amp; the [form](https://example.com/?a=1&amp;b=2).",
+    )
+    expect(toCalendarEvent(review.calendarId, { ...body, id: review.id })?.description).toBe(
+      description,
+    )
+
+    await editor.updateEvent({ ...review, description }, { description: undefined }, "this")
+    expect(api.patch).toHaveBeenLastCalledWith(
+      "/calendars/herb%40example.com/events/review",
+      { description: "" },
+      { sendUpdates: "all" },
+    )
   })
 
   it("moves one event and tells its guests", async () => {

@@ -68,7 +68,7 @@ export const fixtureData: FixtureData = {
         zoom: true,
         attendees: ["Leslie Sage", "Shane Kunkle", "Brent Keller?"],
         description:
-          "Walk through the week, month and agenda views. Pick a weather strip treatment.\n\n- Edge strips, header strips or labeled spine?\n- Is the snoozed-task row enough?",
+          "Walk through the **week, month and agenda** views. Pick a weather strip treatment.\n\n- Edge strips, header strips or labeled spine?\n- Is the snoozed-task row enough?",
       },
     ],
     ["2026-12-03", 16.5, 18, "Board prep with Shane", "herb", { attendees: ["Shane Kunkle"] }],

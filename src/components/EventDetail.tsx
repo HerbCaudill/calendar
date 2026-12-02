@@ -1,3 +1,4 @@
+import Markdown from "react-markdown"
 import type { ShownEvent } from "@/data/selectDay"
 import type { Attendee } from "@/data/types"
 import { formatDay, formatTimeRange, toDayKey } from "@/lib/dates"
@@ -89,8 +90,10 @@ export function EventDetail(
 
       {details?.description && (
         <>
-          <h3 className="mt-4 text-xs font-semibold text-stone-500">Notes</h3>
-          <Notes text={details.description} />
+          <h3 className="mt-4 text-xs font-semibold text-stone-500">Description</h3>
+          <div className="mt-1.5 space-y-1.5 text-[13px] leading-relaxed break-words text-stone-700 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-stone-300 [&_blockquote]:pl-2 [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:pl-[18px] [&_p]:whitespace-pre-line [&_pre]:overflow-x-auto [&_ul]:list-disc [&_ul]:pl-[18px]">
+            <Markdown skipHtml>{details.description}</Markdown>
+          </div>
         </>
       )}
 
@@ -129,28 +132,6 @@ export function EventDetail(
         </div>
       )}
     </article>
-  )
-}
-
-/** Plain-text notes, with paragraphs and `- ` bullet lists. */
-function Notes({ text }: { text: string }) {
-  return (
-    <div className="mt-1.5 text-[13px] leading-relaxed text-stone-700">
-      {text.split(/\n{2,}/).map((block, i) => {
-        const lines = block.split("\n")
-        return lines.every(line => line.startsWith("- ")) ? (
-          <ul key={i} className="mb-1.5 list-disc pl-[18px]">
-            {lines.map(line => (
-              <li key={line}>{line.slice(2)}</li>
-            ))}
-          </ul>
-        ) : (
-          <p key={i} className="mb-1.5 whitespace-pre-line">
-            {block}
-          </p>
-        )
-      })}
-    </div>
   )
 }
 

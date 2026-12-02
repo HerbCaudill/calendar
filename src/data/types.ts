@@ -49,7 +49,7 @@ export type CalendarEvent = {
   allDay: boolean
   /** Where it happens. */
   location?: string
-  /** Notes, as plain text. */
+  /** Description in Markdown. */
   description?: string
   /** Video call link. */
   conferenceUrl?: string
@@ -99,7 +99,7 @@ export type EventDraft = {
   allDay: boolean
   /** Where. */
   location?: string
-  /** Notes. */
+  /** Description in Markdown. */
   description?: string
 }
 

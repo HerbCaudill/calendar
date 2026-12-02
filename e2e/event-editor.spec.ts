@@ -50,6 +50,25 @@ test("keeps a read-only event in details on double-click", async ({ page }) => {
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
+test("saves Markdown descriptions and renders their formatting in details", async ({ page }) => {
+  await openCalendar(page)
+  const event = page.getByRole("button", { name: /Dentist, / })
+  await event.dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  const description = "**Bring** your [insurance card](https://example.com/card)."
+  await editor.getByRole("textbox", { name: "Description" }).fill(description)
+  await editor.getByRole("button", { name: "Save" }).click()
+  await event.click()
+  const details = page.getByRole("article", { name: "Dentist" })
+  await expect(details.getByText("Bring", { exact: true })).toHaveCSS("font-weight", "700")
+  await expect(details.getByRole("link", { name: "insurance card" })).toHaveAttribute(
+    "href",
+    "https://example.com/card",
+  )
+  await details.getByRole("button", { name: /Edit$/ }).click()
+  await expect(editor.getByRole("textbox", { name: "Description" })).toHaveValue(description)
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */
