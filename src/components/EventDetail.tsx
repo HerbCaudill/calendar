@@ -2,9 +2,10 @@ import Markdown from "react-markdown"
 import type { ShownEvent } from "@/data/selectDay"
 import type { Attendee } from "@/data/types"
 import { formatDay, formatTimeRange, toDayKey } from "@/lib/dates"
-import { IconCheck, IconCircle, IconMapPin, IconUsers, IconVideo, IconX } from "@tabler/icons-react"
+import { IconCheck, IconCircle, IconMapPin, IconUsers, IconX } from "@tabler/icons-react"
 import { cn } from "@/lib/utils"
 import { Dot } from "./Dot"
+import { ConferenceLink } from "./ConferenceLink"
 import { useEditing } from "@/hooks/useEditing"
 import { Kbd } from "./Kbd"
 
@@ -50,15 +51,7 @@ export function EventDetail(
       <div className="mt-5 flex flex-col gap-3 text-[13px]">
         {details?.conferenceUrl && (
           <div className="flex items-center gap-2.5">
-            <IconVideo size={16} className="text-stone-500" />
-            <a
-              href={details.conferenceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-stone-300 underline-offset-2 hover:decoration-stone-500"
-            >
-              Join video call
-            </a>
+            <ConferenceLink url={details.conferenceUrl} />
             <Kbd>⌘J</Kbd>
           </div>
         )}

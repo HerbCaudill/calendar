@@ -146,6 +146,7 @@ const changedFields = (event: CalendarEvent, draft: EventDraft): Partial<EventDr
   if (draft.allDay !== event.allDay) changes.allDay = draft.allDay
   if (draft.start.getTime() !== event.start.getTime()) changes.start = draft.start
   if (draft.end.getTime() !== event.end.getTime()) changes.end = draft.end
+  if (draft.conferenceUrl !== event.conferenceUrl) changes.conferenceUrl = draft.conferenceUrl
   if (draft.location !== event.location) changes.location = draft.location
   if (draft.description !== event.description) changes.description = draft.description
   if (!sameReminders(draft.reminders, event.reminders)) changes.reminders = draft.reminders

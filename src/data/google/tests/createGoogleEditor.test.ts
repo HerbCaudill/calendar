@@ -15,12 +15,16 @@ describe("createGoogleEditor", () => {
       end: new Date("2026-12-03T14:00:00+01:00"),
       allDay: false,
     })
-    expect(api.post).toHaveBeenCalledWith("/calendars/herb%40example.com/events", {
-      summary: "Lunch",
-      reminders: { useDefault: true },
-      start: { dateTime: "2026-12-03T12:00:00.000Z", timeZone: "Europe/Madrid" },
-      end: { dateTime: "2026-12-03T13:00:00.000Z", timeZone: "Europe/Madrid" },
-    })
+    expect(api.post).toHaveBeenCalledWith(
+      "/calendars/herb%40example.com/events",
+      {
+        summary: "Lunch",
+        reminders: { useDefault: true },
+        start: { dateTime: "2026-12-03T12:00:00.000Z", timeZone: "Europe/Madrid" },
+        end: { dateTime: "2026-12-03T13:00:00.000Z", timeZone: "Europe/Madrid" },
+      },
+      undefined,
+    )
   })
 
   it("round-trips Markdown and clears a removed description", async () => {
@@ -40,6 +44,49 @@ describe("createGoogleEditor", () => {
       "/calendars/herb%40example.com/events/review",
       { description: "" },
       { sendUpdates: "all" },
+    )
+  })
+
+  it("inserts a Zoom conference with one video entry point", async () => {
+    const { editor, api } = setup()
+    await editor.createEvent({
+      calendarId: review.calendarId,
+      title: review.title,
+      start: review.start,
+      end: review.end,
+      allDay: false,
+      conferenceUrl: zoomConference.entryPoints[0].uri,
+    })
+    expect(api.post).toHaveBeenCalledWith(
+      "/calendars/herb%40example.com/events",
+      {
+        summary: "Review",
+        reminders: { useDefault: true },
+        start: { dateTime: "2026-12-02T16:00:00.000Z", timeZone: "Europe/Madrid" },
+        end: { dateTime: "2026-12-02T17:00:00.000Z", timeZone: "Europe/Madrid" },
+        conferenceData: zoomConference,
+      },
+      { conferenceDataVersion: 1 },
+    )
+  })
+
+  it("attaches and clears a Zoom conference on an existing event", async () => {
+    const { editor, api } = setup()
+    const conferenceUrl = zoomConference.entryPoints[0].uri
+    await editor.updateEvent(review, { conferenceUrl }, "this")
+    await editor.updateEvent({ ...review, conferenceUrl }, { conferenceUrl: undefined }, "this")
+
+    expect(api.patch).toHaveBeenNthCalledWith(
+      1,
+      "/calendars/herb%40example.com/events/review",
+      { conferenceData: zoomConference },
+      { sendUpdates: "all", conferenceDataVersion: 1 },
+    )
+    expect(api.patch).toHaveBeenNthCalledWith(
+      2,
+      "/calendars/herb%40example.com/events/review",
+      { conferenceData: null },
+      { sendUpdates: "all", conferenceDataVersion: 1 },
     )
   })
 
@@ -234,6 +281,16 @@ describe("createGoogleEditor", () => {
 })
 
 const at = (time: string) => new Date(`2026-12-02T${time}:00+01:00`)
+
+const zoomConference = {
+  conferenceSolution: {
+    key: { type: "addOn" },
+    name: "Zoom Meeting",
+    iconUri:
+      "https://lh3.googleusercontent.com/l8psb4_heKG3aNR4uPZ43AbOcVEwNtbJXc3y4vihUq_Z60QxNLU",
+  },
+  entryPoints: [{ entryPointType: "video", uri: "https://www.devresults.com/meet/herb" }],
+}
 
 /** A fake API holding the standup series and the review's guest list. */
 const setup = () => {

@@ -43,7 +43,12 @@ export type GoogleEvent = {
   /** Google Meet link. */
   hangoutLink?: string
   /** Conference details from Zoom and other add-ons. */
-  conferenceData?: { entryPoints?: { entryPointType: string; uri: string }[] }
+  conferenceData?: {
+    /** Provider details shown in Google Calendar. */
+    conferenceSolution?: { key: { type: string }; name: string; iconUri: string }
+    /** Ways guests can join a meeting. */
+    entryPoints?: { entryPointType: string; uri: string }[]
+  } | null
   /** Guests. */
   attendees?: GoogleAttendee[]
   /** `transparent` events don't block time. */

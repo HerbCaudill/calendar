@@ -85,6 +85,9 @@ export function createFixtureSource(): CalendarSource & TaskSource {
           cutoff.set(seriesKey, splitAt)
           addEvent({
             ...updated,
+            ...(!Object.hasOwn(changes, "conferenceUrl") && {
+              conferenceUrl: series.conferenceUrl,
+            }),
             recurrence: changes.recurrence ?? recurrence.continuing(series, splitAt),
             recurringEventId: undefined,
             originalStart: undefined,

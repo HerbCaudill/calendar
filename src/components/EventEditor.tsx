@@ -1,3 +1,4 @@
+import { PERSONAL_ZOOM_URL } from "@/data/constants"
 import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
 import type { GuestLookup } from "@/hooks/useGuestSuggestions"
 import { addDays, daysBetween, fromDayKey, toDayKey } from "@/lib/dates"
@@ -5,8 +6,10 @@ import { localTimeZone } from "@/lib/dates/localTimeZone"
 import { zonedDateTime } from "@/lib/dates/zonedDateTime"
 import { Temporal } from "temporal-polyfill"
 import { cn } from "@/lib/utils"
+import { IconVideo, IconX } from "@tabler/icons-react"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { buttonStyles } from "./buttonStyles"
+import { ConferenceLink } from "./ConferenceLink"
 import { eventFieldClass as field } from "./constants"
 import { GuestPanel } from "./GuestPanel"
 import { Modal } from "./Modal"
@@ -43,6 +46,7 @@ export function EventEditor(
     attendees: original.attendees ?? [],
     repeat: repeatForm.read(original.recurrence, initialTimes.start.day, startZone),
     reminders: original.reminders && reminderRows.fromReminders(original.reminders),
+    conferenceUrl: original.conferenceUrl,
     location: original.location ?? "",
     description: original.description ?? "",
   }))
@@ -52,6 +56,7 @@ export function EventEditor(
   const calendarId = calendars.some(calendar => calendar.id === form.calendarId)
     ? form.calendarId
     : (defaultCalendarId ?? "")
+  const personalZoom = form.conferenceUrl === PERSONAL_ZOOM_URL
 
   /** Keep the existing date span when the start date moves. */
   const setStartDay = (day: string) => {
@@ -120,6 +125,7 @@ export function EventEditor(
           ? form.endZone
           : event.endTimeZone,
       reminders: reminderRows.toReminders(form.reminders),
+      conferenceUrl: form.conferenceUrl,
       location: form.location.trim() || undefined,
       description: form.description.trim() ? form.description : undefined,
     })
@@ -241,6 +247,31 @@ export function EventEditor(
                 Show a writable calendar in the sidebar to save.
               </p>
             )}
+            <div className="flex items-center gap-2">
+              {form.conferenceUrl && <ConferenceLink url={form.conferenceUrl} />}
+              {(!form.conferenceUrl || personalZoom) && (
+                <button
+                  type="button"
+                  aria-label={personalZoom ? "Remove Zoom meeting" : undefined}
+                  title={personalZoom ? "Remove Zoom meeting" : undefined}
+                  className={cn(
+                    buttonStyles.quiet,
+                    "inline-flex min-h-8 items-center gap-2",
+                    personalZoom && "px-2",
+                  )}
+                  onClick={() => set("conferenceUrl", personalZoom ? undefined : PERSONAL_ZOOM_URL)}
+                >
+                  {personalZoom ? (
+                    <IconX aria-hidden size={16} />
+                  ) : (
+                    <>
+                      <IconVideo aria-hidden size={16} />
+                      Add Zoom meeting
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
             <Row label="Location">
               <input
                 value={form.location}

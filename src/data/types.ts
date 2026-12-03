@@ -127,6 +127,8 @@ export type EventDraft = {
   end: Date
   /** Whether it covers whole days. */
   allDay: boolean
+  /** Link to join. Set to undefined explicitly in a patch to remove the attached meeting. */
+  conferenceUrl?: string
   /** Where. */
   location?: string
   /** Description in Markdown. */

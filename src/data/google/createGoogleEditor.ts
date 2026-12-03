@@ -1,4 +1,5 @@
 import { toDayKey } from "@/lib/dates"
+import { PERSONAL_ZOOM_URL } from "../constants"
 import { recurrence } from "../recurrence"
 import { retimeSeries } from "../retimeSeries"
 import type { Attendee, CalendarEvent, EventDraft, RecurrenceScope, Reminder, Rsvp } from "../types"
@@ -26,6 +27,9 @@ export function createGoogleEditor(
   const fields = (changes: Partial<EventDraft>, event: CalendarEvent): Partial<GoogleEvent> => ({
     ...(changes.title !== undefined && { summary: changes.title }),
     ...(changes.location !== undefined && { location: changes.location }),
+    ...(changes.conferenceUrl === PERSONAL_ZOOM_URL && { conferenceData: ZOOM_CONFERENCE }),
+    ...(Object.hasOwn(changes, "conferenceUrl") &&
+      changes.conferenceUrl === undefined && { conferenceData: null }),
     ...(Object.hasOwn(changes, "description") && {
       description: encodeDescription(changes.description ?? ""),
     }),
@@ -98,6 +102,7 @@ export function createGoogleEditor(
       const body = {
         summary: draft.title,
         ...(draft.location && { location: draft.location }),
+        ...(draft.conferenceUrl === PERSONAL_ZOOM_URL && { conferenceData: ZOOM_CONFERENCE }),
         ...(draft.description && { description: encodeDescription(draft.description) }),
         reminders: googleReminders(draft.reminders),
         ...(attendees?.length && { attendees }),
@@ -105,9 +110,11 @@ export function createGoogleEditor(
         start: time(draft.start, draft.allDay, draft.startTimeZone),
         end: time(draft.end, draft.allDay, draft.endTimeZone ?? draft.startTimeZone),
       }
-      return attendees?.length
-        ? api.post<GoogleEvent>(path(draft.calendarId), body, NOTIFY)
-        : api.post<GoogleEvent>(path(draft.calendarId), body)
+      return api.post<GoogleEvent>(
+        path(draft.calendarId),
+        body,
+        writeParams(body, Boolean(attendees?.length)),
+      )
     },
 
     /** Change an event, or part or all of its series. */
@@ -128,7 +135,7 @@ export function createGoogleEditor(
         const body = fields(changes, target)
         if (changes.attendees)
           Object.assign(body, attendeeChanges(await api.get<GoogleEvent>(occurrencePath)))
-        await api.patch(occurrencePath, body, NOTIFY)
+        await api.patch(occurrencePath, body, writeParams(body))
       }
       if (!event.recurringEventId) return patchOccurrence(event)
 
@@ -160,33 +167,29 @@ export function createGoogleEditor(
         const updated = moves
           ? { ...changes, ...retimeSeries(series, occurrence, changes, timeZone) }
           : changes
-        await api.patch(
-          path(series.calendarId, series.id),
-          { ...fields(updated, series), ...attendeeChanges(original) },
-          NOTIFY,
-        )
+        const body = { ...fields(updated, series), ...attendeeChanges(original) }
+        await api.patch(path(series.calendarId, series.id), body, writeParams(body))
         return
       }
 
       const continued = changes.recurrence ?? recurrence.continuing(series, splitAt)
-      const created = await api.post<GoogleEvent>(
-        path(event.calendarId),
+      const { conferenceData = original.conferenceData, ...updatedFields } = fields(
         {
-          ...pick(original, COPIED_FIELDS),
-          ...attendeeChanges(original),
-          ...(continued.length && { recurrence: continued }),
-          ...fields(
-            {
-              ...changes,
-              recurrence: undefined,
-              start: changes.start ?? event.start,
-              end: changes.end ?? event.end,
-            },
-            occurrence,
-          ),
+          ...changes,
+          recurrence: undefined,
+          start: changes.start ?? event.start,
+          end: changes.end ?? event.end,
         },
-        NOTIFY,
+        occurrence,
       )
+      const body = {
+        ...pick(original, COPIED_FIELDS),
+        ...attendeeChanges(original),
+        ...(continued.length && { recurrence: continued }),
+        ...updatedFields,
+        ...(conferenceData && { conferenceData }),
+      }
+      const created = await api.post<GoogleEvent>(path(event.calendarId), body, writeParams(body))
       try {
         await shorten(series, splitAt)
       } catch (error) {
@@ -238,6 +241,19 @@ const encodeDescription = (description: string) =>
 const googleReminders = (overrides: Reminder[] | undefined) =>
   overrides === undefined ? { useDefault: true } : { useDefault: false, overrides }
 
+/** Opt in to conference data on writes that include it, including explicit removal. */
+const writeParams = (
+  /** Fields to send to Google. */
+  body: Pick<GoogleEvent, "conferenceData">,
+  /** Whether to notify guests. */
+  notify = true,
+) =>
+  body.conferenceData !== undefined
+    ? { ...(notify && NOTIFY), conferenceDataVersion: 1 }
+    : notify
+      ? NOTIFY
+      : undefined
+
 /** Apply only the guest changes made in the editor to the current Google resource. */
 function updateAttendees(
   /** The latest Google event or series. */
@@ -285,7 +301,6 @@ const COPIED_FIELDS = [
   "description",
   "location",
   "attendees",
-  "conferenceData",
   "reminders",
   "colorId",
   "transparency",
@@ -293,6 +308,17 @@ const COPIED_FIELDS = [
 ] as const
 
 const NOTIFY = { sendUpdates: "all" }
+
+/** Use Zoom's Workspace Marketplace icon for the personal room. */
+const ZOOM_CONFERENCE = {
+  conferenceSolution: {
+    key: { type: "addOn" },
+    name: "Zoom Meeting",
+    iconUri:
+      "https://lh3.googleusercontent.com/l8psb4_heKG3aNR4uPZ43AbOcVEwNtbJXc3y4vihUq_Z60QxNLU",
+  },
+  entryPoints: [{ entryPointType: "video", uri: PERSONAL_ZOOM_URL }],
+} satisfies NonNullable<GoogleEvent["conferenceData"]>
 
 /** Google writes. */
 export type GoogleEditor = ReturnType<typeof createGoogleEditor>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
+import { PERSONAL_ZOOM_URL } from "../src/data/constants"
 import { openMeteoFixture } from "./fixtures/openMeteoFixture"
 
 test("offers only visible writable calendars for new events", async ({ page }) => {
@@ -67,6 +68,35 @@ test("saves Markdown descriptions and renders their formatting in details", asyn
   )
   await details.getByRole("button", { name: /Edit$/ }).click()
   await expect(editor.getByRole("textbox", { name: "Description" })).toHaveValue(description)
+})
+
+test("adds and removes the personal Zoom room from an event", async ({ page }) => {
+  await openCalendar(page)
+  const event = page.getByRole("button", { name: /Dentist, / })
+  await event.dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  const add = editor.getByRole("button", { name: "Add Zoom meeting" })
+  const remove = editor.getByRole("button", { name: "Remove Zoom meeting" })
+  const join = editor.getByRole("link", { name: "Join Zoom meeting" })
+  await add.click()
+  await expect(join).toHaveAttribute("href", PERSONAL_ZOOM_URL)
+  await remove.click()
+  await expect(add).toBeVisible()
+  await add.click()
+  await editor.getByRole("button", { name: "Save" }).click()
+
+  await event.click()
+  const details = page.getByRole("article", { name: "Dentist" })
+  await expect(details.getByRole("link", { name: "Join Zoom meeting" })).toHaveAttribute(
+    "href",
+    PERSONAL_ZOOM_URL,
+  )
+  await details.getByRole("button", { name: /Edit$/ }).click()
+  await expect(join).toHaveAttribute("href", PERSONAL_ZOOM_URL)
+  await remove.click()
+  await editor.getByRole("button", { name: "Save" }).click()
+  await event.dblclick()
+  await expect(add).toBeVisible()
 })
 
 test("starts with calendar defaults and saves changed notifications", async ({ page }) => {
