@@ -2,7 +2,7 @@ import type { CalendarStore } from "@/data/createCalendarStore"
 import { layoutAllDay } from "@/data/layoutAllDay"
 import { selectDay, type DayItems } from "@/data/selectDay"
 import { sunTimes } from "@/data/weather/sunTimes"
-import type { HourWeather, Position, Weather } from "@/data/weather/types"
+import type { Position, Weather } from "@/data/weather/types"
 import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
 import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
@@ -14,14 +14,21 @@ import { weatherShortcut } from "@/lib/constants"
 import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { AllDayChip } from "./AllDayChip"
 import { ALL_DAY_ROW_HEIGHT } from "./constants"
 import { DayColumn } from "./DayColumn"
 import { EventPopover } from "./EventPopover"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
-import { WeatherForecast } from "./WeatherForecast"
 import { WeatherStrip } from "./WeatherStrip"
 
 /** Days side by side on an hourly grid, scrolling endlessly sideways a day at a time. */
@@ -91,11 +98,29 @@ export function WeekView(
   )
   const allDayHeight = allDayRows ? allDayRows * ALL_DAY_ROW_HEIGHT + 2 * RAIL_PADDING : 0
   const showWeather = settings.showWeather
-  const [forecastOpen, setForecastOpen] = useState(false)
+  const [forecastExpanded, setForecastExpanded] = useState(false)
   const visibleDays = days.slice(firstVisible, afterVisible)
   const firstWeatherDay = visibleDays.find(day => weather.get(day)?.length === 24)
-  const openForecast = () => setForecastOpen(true)
-  useHotkeys(showWeather ? { [weatherShortcut]: openForecast } : {})
+  const toggleForecast = () => setForecastExpanded(expanded => !expanded)
+  useHotkeys(
+    showWeather && (firstWeatherDay || forecastExpanded)
+      ? {
+          [weatherShortcut]: event => {
+            if (!event.repeat) toggleForecast()
+          },
+          ...(forecastExpanded && { Escape: () => setForecastExpanded(false) }),
+        }
+      : {},
+  )
+  const forecastTemperatures = forecastExpanded
+    ? visibleDays
+        .flatMap(day => (weather.get(day) ?? []).map(hour => hour.temperature))
+        .concat(weather.get(days[afterVisible])?.[0]?.temperature ?? NaN)
+        .filter(Number.isFinite)
+    : []
+  const temperatureRange = forecastTemperatures.length
+    ? { low: Math.min(...forecastTemperatures), high: Math.max(...forecastTemperatures) }
+    : undefined
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selected = useMemo(
     () =>
@@ -131,15 +156,25 @@ export function WeekView(
                 key={day}
                 day={day}
                 isToday={day === today}
-                nowHour={day === today ? currentHour : undefined}
                 items={items[i]}
                 width={columnWidth}
                 allDayHeight={allDayHeight}
                 occupiedRows={occupiedRows[i]}
-                showWeather={showWeather}
-                weather={weather.get(day)}
-                weatherFocusable={day === firstWeatherDay}
-                onOpenForecast={openForecast}
+                weatherStrip={
+                  showWeather && (
+                    <WeatherStrip
+                      day={day}
+                      hours={weather.get(day)}
+                      nextHour={weather.get(days[i + 1])?.[0]}
+                      width={columnWidth}
+                      nowHour={day === today ? currentHour : undefined}
+                      expanded={forecastExpanded}
+                      temperatureRange={temperatureRange}
+                      focusable={day === firstWeatherDay}
+                      onToggle={toggleForecast}
+                    />
+                  )
+                }
                 store={store}
               />
             ))}
@@ -207,13 +242,6 @@ export function WeekView(
           bottom={daysPerView === 1 && (selected.allDay || selected.start.getHours() < 14)}
         />
       )}
-      {showWeather && forecastOpen && (
-        <WeatherForecast
-          days={visibleDays}
-          weather={weather}
-          onClose={() => setForecastOpen(false)}
-        />
-      )}
     </div>
   )
 }
@@ -222,31 +250,21 @@ export function WeekView(
 function DayHeader({
   day,
   isToday,
-  nowHour,
   items,
   width,
   allDayHeight,
   occupiedRows,
-  showWeather,
-  weather,
-  weatherFocusable,
-  onOpenForecast,
+  weatherStrip,
   store,
 }: {
   day: DayKey
   isToday: boolean
-  /** Current hour on today's column. */
-  nowHour?: number
   items: DayItems
   width: number
   allDayHeight: number
   occupiedRows: number
-  showWeather: boolean
-  weather?: HourWeather[]
-  /** Keep a single tab stop for opening the forecast across all weather strips. */
-  weatherFocusable: boolean
-  /** Open the forecast for the visible dates. */
-  onOpenForecast: () => void
+  /** The weather strip, when the weather layer is on. */
+  weatherStrip: ReactNode
   store: CalendarStore
 }) {
   const drop = useTaskDrop(store, day)
@@ -258,19 +276,11 @@ function DayHeader({
       className={cn("relative flex-none border-l border-stone-100", drop.over && "bg-stone-100")}
       style={{ width }}
     >
-      {showWeather && weather?.length === 24 && (
-        <WeatherStrip
-          hours={weather}
-          width={width}
-          nowHour={nowHour}
-          focusable={weatherFocusable}
-          onOpenForecast={onOpenForecast}
-        />
-      )}
+      {weatherStrip}
       <div
         className={cn(
-          "flex gap-1.5 px-3",
-          showWeather ? "h-[86px] items-end pb-3" : "h-[50px] items-center",
+          "flex h-[50px] gap-1.5 px-3",
+          weatherStrip ? "items-end pb-3" : "items-center",
         )}
       >
         <span

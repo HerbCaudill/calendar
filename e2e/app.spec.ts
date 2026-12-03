@@ -351,6 +351,13 @@ test("tracks the current time on today's weather strip", async ({ page }) => {
     return box.x + box.width / 2 - day.x
   }
   expect(await position()).toBeCloseTo((day.width * (10 + 40 / 60)) / 24, 0)
+  const thinMarker = (await marker.boundingBox())!
+  await page.keyboard.press("f")
+  await expect
+    .poll(async () => (await marker.boundingBox())!.height)
+    .toBeGreaterThan(thinMarker.height)
+  expect(await position()).toBeCloseTo((day.width * (10 + 40 / 60)) / 24, 0)
+
   await page.clock.fastForward(30 * 60_000)
   await expect
     .poll(async () => Math.abs((await position()) - (day.width * (11 + 10 / 60)) / 24))
@@ -360,9 +367,7 @@ test("tracks the current time on today's weather strip", async ({ page }) => {
   await expect(marker).not.toBeInViewport()
 })
 
-test("opens the visible week's forecast from the weather strip or the F shortcut", async ({
-  page,
-}) => {
+test("expands the forecast in place from the weather strip or the F shortcut", async ({ page }) => {
   await open(page)
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click()
   const shortcuts = page.getByRole("dialog", { name: "Keyboard shortcuts" })
@@ -370,28 +375,53 @@ test("opens the visible week's forecast from the weather strip or the F shortcut
   await page.keyboard.press("Escape")
 
   const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
-  const strip = wednesday.getByRole("button", { name: "Open weather forecast" })
+  const strip = wednesday.getByRole("button", { name: "Weather forecast", exact: true })
+  await expect(strip).toHaveAttribute("aria-expanded", "false")
+  const thin = (await strip.boundingBox())!
   await strip.click()
-  const forecast = page.getByRole("dialog", { name: "Weather forecast" })
-  const day = forecast.getByRole("group", { name: "Wednesday 2 December" })
-  await expect(day.getByRole("img", { name: "Hourly temperature" })).toBeVisible()
-  await expect(day.getByRole("img", { name: /15:00 · Rain · 12°C/ })).toBeVisible()
-  await expect(day.getByText("Waning crescent")).toBeVisible()
-  const tuesday = forecast.getByRole("group", { name: "Tuesday 1 December" })
-  await expect(tuesday.getByText("Last quarter")).toBeVisible()
-  await expect(forecast.getByRole("group")).toHaveCount(7)
-  await expect(forecast.getByRole("group", { name: "Saturday 5 December" })).toBeVisible()
-  await expect(forecast.getByRole("group", { name: "Sunday 6 December" })).toHaveCount(0)
-  await page.keyboard.press("Escape")
-  await expect(forecast).toBeHidden()
+  await expect(strip).toHaveAttribute("aria-expanded", "true")
+  await expect
+    .poll(async () => (await strip.boundingBox())!.height)
+    .toBeGreaterThan(thin.height + 30)
+  const thick = (await strip.boundingBox())!
+  expect(thick.x).toBe(thin.x)
+  expect(thick.y).toBe(thin.y)
+  expect(thick.width).toBe(thin.width)
+
+  const chart = wednesday.getByRole("img", { name: "Hourly temperature" })
+  const rain = wednesday.getByRole("img", { name: /15:00 · Rain · 12°C/ })
+  await expect(chart).toBeVisible()
+  await expect(rain).toBeVisible()
+  const chartBox = (await chart.boundingBox())!
+  const rainBox = (await rain.boundingBox())!
+  expect(chartBox.x).toBeCloseTo(thick.x, 0)
+  expect(chartBox.width).toBeCloseTo(thick.width, 0)
+  expect(rainBox.x + rainBox.width / 2 - thick.x).toBeCloseTo((thick.width * 15) / 24, 0)
+  await expect(wednesday.getByRole("img", { name: "Waning crescent" })).toBeVisible()
+  const tuesday = page.locator('[data-day="2026-12-01"][aria-label]')
+  await expect(tuesday.getByRole("img", { name: "Last quarter" })).toBeVisible()
+
+  await strip.click()
+  await expect(strip).toHaveAttribute("aria-expanded", "false")
+  await expect(chart).toBeHidden()
+  await expect.poll(async () => (await strip.boundingBox())!.height).toBe(thin.height)
   await expect(strip).toBeFocused()
 
-  await page.keyboard.press("n")
+  await page.keyboard.press("Space")
+  await expect(chart).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(chart).toBeHidden()
+  await expect(strip).toBeFocused()
+
   await page.keyboard.press("f")
-  await expect(forecast.getByRole("group", { name: "Sunday 6 December" })).toBeVisible()
-  await expect(day).toHaveCount(0)
-  await forecast.getByRole("button", { name: "Close weather forecast" }).click()
-  await expect(forecast).toBeHidden()
+  await expect(chart).toBeVisible()
+  await page.keyboard.press("n")
+  const sunday = page.locator('[data-day="2026-12-06"][aria-label]')
+  const sundayChart = sunday.getByRole("img", { name: "Hourly temperature" })
+  await expect(sundayChart).toBeInViewport()
+  await expect(chart).not.toBeInViewport()
+  await page.keyboard.press("f")
+  await expect(sundayChart).toBeHidden()
 })
 
 test("shades the night and labels Barcelona's sunrise and sunset", async ({ page }) => {
