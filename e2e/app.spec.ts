@@ -338,6 +338,28 @@ test("marks each day's high and low on the weather strips", async ({ page }) => 
   await expect(wednesday.getByRole("img", { name: "High 12°" })).toHaveCount(0)
 })
 
+test("tracks the current time on today's weather strip", async ({ page }) => {
+  await open(page)
+  const marker = page.getByRole("img", { name: "Current time on weather strip" })
+  const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
+  await expect(marker).toHaveCount(1)
+  await expect(wednesday.getByRole("img", { name: "Current time on weather strip" })).toBeVisible()
+
+  const day = (await wednesday.boundingBox())!
+  const position = async () => {
+    const box = (await marker.boundingBox())!
+    return box.x + box.width / 2 - day.x
+  }
+  expect(await position()).toBeCloseTo((day.width * (10 + 40 / 60)) / 24, 0)
+  await page.clock.fastForward(30 * 60_000)
+  await expect
+    .poll(async () => Math.abs((await position()) - (day.width * (11 + 10 / 60)) / 24))
+    .toBeLessThan(0.5)
+
+  await page.keyboard.press("n")
+  await expect(marker).not.toBeInViewport()
+})
+
 test("shades the night and labels Barcelona's sunrise and sunset", async ({ page }) => {
   await open(page)
   // The week opens on Sunday 29 November: sunrise just before 8:00, sunset around 17:20.

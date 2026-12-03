@@ -6,7 +6,7 @@ import { temperatureColor } from "@/lib/temperatureColor"
 /** A day's conditions and temperature as two 24-hour strips, with the high and low marked. */
 export function WeatherStrip(
   /** Component props. */
-  { hours, width }: Props,
+  { hours, width, nowHour }: Props,
 ) {
   const x = (hour: number) => (hour / 24) * width
   const { high, low } = dayExtremes(hours)
@@ -36,6 +36,14 @@ export function WeatherStrip(
       />
       <Mark x={x(low.hour + 0.5)} temperature={low.temperature} label="Low" />
       <Mark x={x(high.hour + 0.5)} temperature={high.temperature} label="High" />
+      {nowHour !== undefined && (
+        <div
+          role="img"
+          aria-label="Current time on weather strip"
+          className="pointer-events-none absolute top-0 h-5 w-0.5 bg-red-500"
+          style={{ left: x(nowHour) - 1 }}
+        />
+      )}
     </div>
   )
 }
@@ -74,4 +82,6 @@ type Props = {
   hours: HourWeather[]
   /** The day column's width. */
   width: number
+  /** Current hour on today's column. */
+  nowHour?: number
 }

@@ -55,6 +55,7 @@ export function WeekView(
   )
   const suns = useMemo(() => days.map(day => sunTimes(day, position)), [days, position])
   const today = toDayKey(now)
+  const currentHour = hourOf(now, today)
 
   useEffect(() => void store.ensureDays(days[0], days.at(-1)!), [store, days])
 
@@ -122,6 +123,7 @@ export function WeekView(
                 key={day}
                 day={day}
                 isToday={day === today}
+                nowHour={day === today ? currentHour : undefined}
                 items={items[i]}
                 width={columnWidth}
                 allDayHeight={allDayHeight}
@@ -171,7 +173,7 @@ export function WeekView(
                 width={columnWidth}
                 hourPx={HOUR_PX}
                 sun={suns[i]}
-                nowHour={day === today ? hourOf(now, day) : undefined}
+                nowHour={day === today ? currentHour : undefined}
                 selectedKey={selectedKey}
                 preview={preview && day === previewDay ? preview : undefined}
                 onSelect={setSelectedKey}
@@ -202,6 +204,7 @@ export function WeekView(
 function DayHeader({
   day,
   isToday,
+  nowHour,
   items,
   width,
   allDayHeight,
@@ -212,6 +215,8 @@ function DayHeader({
 }: {
   day: DayKey
   isToday: boolean
+  /** Current hour on today's column. */
+  nowHour?: number
   items: DayItems
   width: number
   allDayHeight: number
@@ -229,7 +234,9 @@ function DayHeader({
       className={cn("relative flex-none border-l border-stone-100", drop.over && "bg-stone-100")}
       style={{ width }}
     >
-      {showWeather && weather?.length === 24 && <WeatherStrip hours={weather} width={width} />}
+      {showWeather && weather?.length === 24 && (
+        <WeatherStrip hours={weather} width={width} nowHour={nowHour} />
+      )}
       <div
         className={cn(
           "flex gap-1.5 px-3",
