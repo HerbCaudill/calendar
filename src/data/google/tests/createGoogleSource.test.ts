@@ -5,13 +5,13 @@ import type { GoogleApi } from "../createGoogleApi"
 import type { GoogleEvent } from "../types"
 
 describe("createGoogleSource", () => {
-  it("lists calendars, telling Herb's own from other people's", async () => {
-    const { source } = setup()
+  it("lists calendars in their closest palette colors without changing Google", async () => {
+    const { source, api } = setup()
     expect(await source.listCalendars()).toEqual([
       {
         id: "herb@example.com",
         name: "Herb",
-        color: "#2563eb",
+        color: "#00d3f3",
         access: "events",
         kind: "mine",
         writable: true,
@@ -21,7 +21,7 @@ describe("createGoogleSource", () => {
       {
         id: "es.spain#holiday@group.v.calendar.google.com",
         name: "Holidays in Spain",
-        color: "#d97706",
+        color: "#e17100",
         access: "events",
         kind: "mine",
         writable: false,
@@ -29,7 +29,7 @@ describe("createGoogleSource", () => {
       {
         id: "c_0123abcd@group.calendar.google.com",
         name: "Tamariu House",
-        color: "#facc15",
+        color: "#f0b100",
         access: "events",
         kind: "mine",
         writable: true,
@@ -37,7 +37,7 @@ describe("createGoogleSource", () => {
       {
         id: "leslie@example.com",
         name: "Leslie",
-        color: "#7c3aed",
+        color: "#7f22fe",
         access: "events",
         kind: "person",
         writable: true,
@@ -45,12 +45,14 @@ describe("createGoogleSource", () => {
       {
         id: "shane@example.com",
         name: "Shane",
-        color: "#7c3aed",
+        color: "#7f22fe",
         access: "freeBusy",
         kind: "person",
         writable: false,
       },
     ])
+    await source.sync()
+    expect(api.patch).not.toHaveBeenCalled()
   })
 
   it("syncs each calendar once and serves events in a range from the cache", async () => {
@@ -115,12 +117,15 @@ describe("createGoogleSource", () => {
     expect(offline.api.get).not.toHaveBeenCalled()
   })
 
-  it("lists cached calendars without waiting for Google", async () => {
-    const cache = new Map<string, unknown>()
-    await setup(cache).source.listCalendars()
-    const second = setup(cache)
-    second.server.stalled = true
-    expect((await second.source.listCalendars()).map(c => c.name)).toContain("Herb")
+  it("snaps existing cached Google colors without waiting for Google", async () => {
+    const cache = new Map<string, unknown>([
+      ["calendars", [{ id: "herb@example.com", name: "Herb", color: "#9fc6e7" }]],
+    ])
+    const { source, api, server } = setup(cache)
+    server.offline = true
+    expect(await source.listCalendars()).toMatchObject([{ name: "Herb", color: "#00d3f3" }])
+    expect(api.get).not.toHaveBeenCalled()
+    expect(api.patch).not.toHaveBeenCalled()
   })
 
   it("refreshes the calendar list when it syncs", async () => {
@@ -146,19 +151,19 @@ describe("createGoogleSource", () => {
     const { source, api } = setup(cache)
     const id = "es.spain#holiday@group.v.calendar.google.com"
     await source.listCalendars()
-    vi.mocked(api.patch).mockResolvedValue({ backgroundColor: "#995522" })
+    vi.mocked(api.patch).mockResolvedValue({ backgroundColor: "#FF8904" })
 
-    await expect(source.setCalendarColor!(id, "#995522")).resolves.toBe("#995522")
+    await expect(source.setCalendarColor!(id, "#ff8904")).resolves.toBe("#ff8904")
     expect(api.patch).toHaveBeenCalledWith(
       "/users/me/calendarList/es.spain%23holiday%40group.v.calendar.google.com",
-      { backgroundColor: "#995522", foregroundColor: "#ffffff" },
+      { backgroundColor: "#ff8904", foregroundColor: "#000000" },
       { colorRgbFormat: true },
     )
     const reloaded = setup(cache)
     reloaded.server.offline = true
     for (const current of [source, reloaded.source]) {
       expect((await current.listCalendars()).find(calendar => calendar.id === id)?.color).toBe(
-        "#995522",
+        "#ff8904",
       )
     }
   })
@@ -190,7 +195,7 @@ const setup = (cache = new Map<string, unknown>()) => {
             id: "herb@example.com",
             summary: "herb@example.com",
             summaryOverride: server.renamed ? "Herb Caudill" : "Herb",
-            backgroundColor: "#2563eb",
+            backgroundColor: "#9fc6e7",
             primary: true,
             defaultReminders: [{ method: "popup", minutes: 10 }],
             accessRole: "owner",
@@ -204,7 +209,7 @@ const setup = (cache = new Map<string, unknown>()) => {
           {
             id: "c_0123abcd@group.calendar.google.com",
             summary: "Tamariu House",
-            backgroundColor: "#facc15",
+            backgroundColor: "#ffad46",
             accessRole: "owner",
           },
           {

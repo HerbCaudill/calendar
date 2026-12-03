@@ -179,7 +179,7 @@ export type SnoozedTask = {
 export type CalendarSource = {
   /** List every calendar Herb can see. */
   listCalendars(): Promise<Calendar[]>
-  /** Save a personal calendar color and return the persisted value. */
+  /** Save a personal calendar color and return the color to display. */
   setCalendarColor?(
     /** Calendar list entry to change. */
     id: string,

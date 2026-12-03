@@ -1,4 +1,5 @@
 import { contrastingTextColor } from "@/lib/contrastingTextColor"
+import { nearestCalendarColor } from "@/lib/nearestCalendarColor"
 import type { Calendar, CalendarEvent, CalendarSource, Interval } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
 import { createGoogleEditor } from "./createGoogleEditor"
@@ -117,13 +118,13 @@ export function createGoogleSource(
       return calendars
     })
 
-  /** Read calendars from memory or the cache, before falling back to Google. */
+  /** Read calendars from memory or the cache, then map their colors for display. */
   const listCalendars = async () => {
     if (!calendars.length) {
       const cached = await cache.get<Calendar[]>(CALENDARS_KEY)
       if (!calendars.length) calendars = cached ?? (await refreshCalendars())
     }
-    return calendars
+    return calendars.map(calendar => ({ ...calendar, color: nearestCalendarColor(calendar.color) }))
   }
 
   /** Write, then pull the result back so the cache matches Google. */
@@ -152,7 +153,7 @@ export function createGoogleSource(
         )
         // Google has saved the color even if this device cannot update its cache.
         await cache.set(CALENDARS_KEY, calendars).catch(() => undefined)
-        return saved
+        return nearestCalendarColor(saved)
       })
     },
 

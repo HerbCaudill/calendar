@@ -21,7 +21,6 @@ export function CalendarColorPicker(
   /** Keep selection open on failure so a new attempt can reuse the same swatch. */
   const choose = async (color: string) => {
     if (saving) return
-    if (color === current) return onClose()
     setSaving(true)
     setError("")
     try {
