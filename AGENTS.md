@@ -8,6 +8,8 @@ Use pnpm. `pnpm dev` starts the app. Before finishing a change, run `pnpm typech
 
 The app reads Google Calendar when `VITE_GOOGLE_CLIENT_ID` is set in `.env` and shows the mockups' fictional week otherwise, or whenever the URL has `?fixtures`. Browser tests always use `?fixtures` and stub Open-Meteo, which supplies hourly weather without a key.
 
+The expanded forecast uses BigDataCloud's client-side reverse geocoding API to name the device position used for the forecast. Barcelona is the named fallback when geolocation is unavailable. The lookup runs from the browser and requires no key.
+
 Google sign-in uses the authorization-code flow in `server/createGoogleAuthHandler.ts`, which `pnpm dev` serves through a Vite plugin and Vercel serves from `api/google/[action].ts`. The web OAuth client is in Herb's personal Google Cloud project; each origin the calendar runs on (http://localhost:5179 and https://calendar.herbcaudill.com) needs to be an authorized origin, with `/api/google/callback` on it as a redirect URI. The refresh token lives in an encrypted HTTP-only cookie. `GOOGLE_CLIENT_SECRET` and `SESSION_SECRET`, which encrypts that cookie, go in a git-ignored `.env.local` for development and in the Vercel project's environment for production.
 
 Snoozed tasks show only on fixtures for now. Herb turned them off with Google rather than run a local bridge to the `tasks` CLI or keep the mini running as a server; the likely way back is joining his tasks space as a DXOS device through a package shared with the tasks repo.

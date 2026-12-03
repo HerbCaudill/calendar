@@ -29,7 +29,7 @@ export function App(
   const data = useCalendarData(store)
   const { settings, update, setMode } = useSettings(defaultGroups)
   const { view } = settings
-  const { weather, position } = useWeather(settings.showWeather)
+  const { weather, position, weatherPosition } = useWeather(settings.showWeather)
   const session = useGoogleSession(google)
   const [target, setTarget] = useState(() => viewTarget(view, today, false))
   const [leadingDay, setLeadingDay] = useState(target.day)
@@ -86,7 +86,7 @@ export function App(
   })
 
   const viewProps = { store, data, settings, now, target, onFocusChange: setLeadingDay }
-  const weekProps = { ...viewProps, weather, position }
+  const weekProps = { ...viewProps, weather, position, weatherPosition }
   return (
     <EditingContext value={editing}>
       <div className="app-shell">

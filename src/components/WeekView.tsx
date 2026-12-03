@@ -10,6 +10,7 @@ import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useGridDrag } from "@/hooks/useGridDrag"
 import { useHotkeys } from "@/hooks/useHotkeys"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
+import { useWeatherLocation } from "@/hooks/useWeatherLocation"
 import { weatherShortcut } from "@/lib/constants"
 import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
@@ -34,7 +35,18 @@ import { WeatherStrip } from "./WeatherStrip"
 /** Days side by side on an hourly grid, scrolling endlessly sideways a day at a time. */
 export function WeekView(
   /** Component props. */
-  { daysPerView, store, data, settings, now, target, onFocusChange, weather, position }: Props,
+  {
+    daysPerView,
+    store,
+    data,
+    settings,
+    now,
+    target,
+    onFocusChange,
+    weather,
+    position,
+    weatherPosition,
+  }: Props,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const { width } = useElementSize(scrollRef)
@@ -101,6 +113,7 @@ export function WeekView(
   const [forecastExpanded, setForecastExpanded] = useState(false)
   const visibleDays = days.slice(firstVisible, afterVisible)
   const firstWeatherDay = visibleDays.find(day => weather.get(day)?.length === 24)
+  const weatherLocation = useWeatherLocation(forecastExpanded ? weatherPosition : undefined)
   const toggleForecast = () => setForecastExpanded(expanded => !expanded)
   useHotkeys(
     showWeather && (firstWeatherDay || forecastExpanded)
@@ -167,6 +180,7 @@ export function WeekView(
                       width={columnWidth}
                       nowHour={day === today ? currentHour : undefined}
                       expanded={forecastExpanded}
+                      location={i === firstVisible ? weatherLocation : undefined}
                       temperatureRange={temperatureRange}
                       focusable={day === firstWeatherDay}
                       onToggle={toggleForecast}
@@ -379,4 +393,6 @@ type Props = ViewProps & {
   weather: Weather
   /** Where Herb is, for sunrise and sunset. */
   position: Position
+  /** Position used for the weather currently displayed. */
+  weatherPosition?: Position
 }

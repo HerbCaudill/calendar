@@ -7,7 +7,7 @@ export function conditionFill(
   /** Whether the sun is up. */
   isDay: boolean,
 ) {
-  if (!isDay) return "#000"
+  if (!isDay) return "#262626"
   if (condition === "clear") return SUN
   if (condition === "partly")
     return `repeating-linear-gradient(90deg, ${SUN} 0 4px, #c4bfb9 4px 8px)`

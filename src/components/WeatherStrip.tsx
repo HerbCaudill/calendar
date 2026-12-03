@@ -17,21 +17,29 @@ import {
 /** A day's hourly conditions and temperatures, with more detail when expanded. */
 export function WeatherStrip(
   /** Component props. */
-  { day, hours, width, nowHour, expanded, temperatureRange, focusable, onToggle }: Props,
+  { day, hours, width, nowHour, expanded, location, temperatureRange, focusable, onToggle }: Props,
 ) {
   // Cover the column's left border so the bands meet at midnight.
   const stripClassName = cn(
-    "relative -left-px w-[calc(100%+1px)] motion-safe:transition-[height]",
+    "group/weather relative -left-px w-[calc(100%+1px)] motion-safe:transition-[height]",
     expanded ? "h-21" : "h-9",
   )
   const moonRow = (
     <span
       className={cn(
-        "absolute inset-x-0 top-1 flex items-center justify-center overflow-hidden motion-safe:transition-[height]",
-        expanded ? "h-2" : "h-0",
+        "absolute inset-x-0 top-0.5 flex items-center justify-center overflow-hidden motion-safe:transition-[height]",
+        expanded ? "h-3" : "h-0",
       )}
     >
       {expanded && <Moon day={day} />}
+      {expanded && location && (
+        <span
+          title={location}
+          className="absolute start-1 end-[calc(50%+8px)] truncate text-left text-[10px] leading-none font-medium text-stone-600"
+        >
+          {location}
+        </span>
+      )}
     </span>
   )
   if (hours?.length !== 24) return <div className={stripClassName}>{moonRow}</div>
@@ -53,7 +61,7 @@ export function WeatherStrip(
         aria-keyshortcuts={weatherShortcut.toUpperCase()}
         title={`Weather forecast (${weatherShortcut.toUpperCase()})`}
         tabIndex={focusable ? 0 : -1}
-        className="absolute inset-0 w-full cursor-pointer hover:bg-stone-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-500"
+        className="absolute inset-0 w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-500"
         onClick={event => {
           event.currentTarget.focus({ preventScroll: true })
           onToggle()
@@ -63,14 +71,14 @@ export function WeatherStrip(
         <span
           className={cn(
             "absolute inset-x-0 overflow-hidden motion-safe:transition-[top,height]",
-            expanded ? "top-4 h-6" : "top-1 h-1.5",
+            expanded ? "top-3.75 h-6.5" : "top-0.75 h-2",
           )}
         >
           {hours.map((h, hour) => (
             <span
               key={hour}
               title={describeWeather(h, hour)}
-              className="absolute inset-y-0 w-[calc(100%/24+0.5px)]"
+              className="absolute inset-y-px w-[calc(100%/24+0.5px)] group-hover/weather:inset-y-0"
               style={{ left: hourPosition(hour), background: conditionFill(h.condition, h.isDay) }}
             />
           ))}
@@ -86,8 +94,13 @@ export function WeatherStrip(
           "pointer-events-none absolute inset-x-0 motion-safe:transition-[top,height]",
           expanded ? "top-11 h-6" : "top-3.5 h-1.5",
         )}
-        style={{ background: temperatureGradient }}
       >
+        {temperatureGradient && (
+          <div
+            className="absolute inset-0 group-hover/weather:scale-y-[1.3333]"
+            style={{ background: temperatureGradient }}
+          />
+        )}
         {expanded && temperatureRange && (
           <TemperatureChart hours={hours} range={temperatureRange} />
         )}
@@ -100,7 +113,7 @@ export function WeatherStrip(
           aria-label="Current time on weather strip"
           className={cn(
             "pointer-events-none absolute w-0.5 -translate-x-1/2 bg-red-500 motion-safe:transition-[top,height]",
-            expanded ? "top-3 h-14" : "top-0 h-5",
+            expanded ? "top-3.5 h-13.5" : "top-0 h-5",
           )}
           style={{ left: hourPosition(nowHour) }}
         />
@@ -168,7 +181,7 @@ function Moon({ day }: MoonProps) {
       role="img"
       aria-label={name}
       viewBox="0 0 16 16"
-      className="size-2 max-w-full text-stone-700"
+      className="size-3 max-w-full text-stone-700"
     >
       <title>{name}</title>
       <circle cx="8" cy="8" r="6.5" fill={shape === 4 ? "white" : "currentColor"} />
@@ -210,6 +223,7 @@ function TemperatureChart({ hours, range: { low, high } }: TemperatureChartProps
             width={0.84}
             height={height}
             fill={temperatureColor(temperature)}
+            className="origin-center [transform-box:fill-box] group-hover/weather:scale-x-110"
           />
         )
       })}
@@ -301,6 +315,8 @@ type Props = {
   nowHour?: number
   /** Whether to draw the detailed forecast. */
   expanded: boolean
+  /** Forecast location, shown beside the first visible moon phase. */
+  location?: string
   /** Chart scale shared by the visible dates. */
   temperatureRange?: TemperatureRange
   /** Whether this strip is the tab stop for toggling the forecast. */

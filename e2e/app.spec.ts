@@ -419,7 +419,9 @@ test("plots each hour's temperature on the same scale across the week", async ({
   )
 })
 
-test("shows clear, cloudy, and rainy nights in black in both forecast states", async ({ page }) => {
+test("shows clear, cloudy, and rainy nights in dark gray in both forecast states", async ({
+  page,
+}) => {
   await open(page)
   const tuesday = page.locator('[data-day="2026-12-01"][aria-label]')
   const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
@@ -434,7 +436,7 @@ test("shows clear, cloudy, and rainy nights in black in both forecast states", a
   for (const expanded of ["false", "true"]) {
     await expect(strip).toHaveAttribute("aria-expanded", expanded)
     for (const hour of nightHours) {
-      await expect(hour).toHaveCSS("background-color", "rgb(0, 0, 0)")
+      await expect(hour).toHaveCSS("background-color", "rgb(38, 38, 38)")
       await expect(hour).toHaveCSS("background-image", "none")
     }
     await expect(daytimeRain).toHaveCSS("background-image", /repeating-linear-gradient/)
@@ -452,8 +454,10 @@ test("expands the forecast in place from the weather strip or the F shortcut", a
   const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
   const strip = wednesday.getByRole("button", { name: "Weather forecast", exact: true })
   const moon = wednesday.getByRole("img", { name: "Waning crescent" })
+  const location = page.getByText("Barcelona", { exact: true })
   await expect(strip).toHaveAttribute("aria-expanded", "false")
   await expect(moon).toBeHidden()
+  await expect(location).toBeHidden()
   const thin = (await strip.boundingBox())!
   await strip.click()
   await expect(strip).toHaveAttribute("aria-expanded", "true")
@@ -481,10 +485,16 @@ test("expands the forecast in place from the weather strip or the F shortcut", a
   await expect(wednesday.getByRole("img", { name: "High 12°" })).toBeVisible()
   await expect(wednesday.getByRole("img", { name: "Low 9°" })).toBeVisible()
   const moonBox = (await moon.boundingBox())!
+  expect(moonBox.width).toBeGreaterThan(8)
+  expect(moonBox.width).toBeLessThan(15)
   expect(moonBox.y + moonBox.height).toBeLessThan(rainBox.y)
 
   const week = await visibleWeek(page.getByTestId("week-scroller"))
   expect(week).toHaveLength(7)
+  const firstDay = page.locator(`[data-day="${week[0]}"][aria-label]`)
+  await expect(firstDay.getByText("Barcelona", { exact: true })).toBeVisible()
+  const locationBox = (await location.boundingBox())!
+  expect(locationBox.y + locationBox.height / 2).toBeCloseTo(moonBox.y + moonBox.height / 2, 0)
   for (const date of week) {
     const day = page.locator(`[data-day="${date}"][aria-label]`)
     const phase = day.getByRole("img", {
@@ -503,6 +513,7 @@ test("expands the forecast in place from the weather strip or the F shortcut", a
   await expect(strip).toHaveAttribute("aria-expanded", "false")
   await expect(chart).toBeHidden()
   await expect(moon).toBeHidden()
+  await expect(location).toBeHidden()
   await expect.poll(async () => (await strip.boundingBox())!.height).toBe(thin.height)
   await expect(strip).toBeFocused()
 
@@ -518,9 +529,84 @@ test("expands the forecast in place from the weather strip or the F shortcut", a
   const sunday = page.locator('[data-day="2026-12-06"][aria-label]')
   const sundayChart = sunday.getByRole("img", { name: "Hourly temperature" })
   await expect(sundayChart).toBeInViewport()
+  await expect(sunday.getByText("Barcelona", { exact: true })).toBeInViewport()
   await expect(chart).not.toBeInViewport()
   await page.keyboard.press("f")
   await expect(sundayChart).toBeHidden()
+})
+
+test("thickens the forecast band on hover while keeping the strip and labels in place", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await open(page)
+  const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
+  const strip = wednesday.getByRole("button", { name: "Weather forecast", exact: true })
+  const hour = wednesday.getByTitle(/^14:00 · Rain · 12°C/)
+  const high = wednesday.getByRole("img", { name: "High 12°" })
+  for (const expanded of ["false", "true"]) {
+    await page.mouse.move(0, 0)
+    await expect(strip).toHaveAttribute("aria-expanded", expanded)
+    const band = (await hour.boundingBox())!
+    const labels = await high.boundingBox()
+    const header = await wednesday.boundingBox()
+    await hour.hover({ position: { x: 1, y: 1 } })
+    await expect(strip).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")
+    const thicker = (await hour.boundingBox())!
+    expect(thicker.height).toBeGreaterThan(band.height)
+    expect(thicker.y + thicker.height / 2).toBe(band.y + band.height / 2)
+    expect(await high.boundingBox()).toEqual(labels)
+    expect(await wednesday.boundingBox()).toEqual(header)
+    if (expanded === "false") await hour.click()
+  }
+})
+
+test("names the device location only when its forecast arrives", async ({ page, context }) => {
+  const latitude = 41.918
+  const longitude = 3.205
+  await context.grantPermissions(["geolocation"])
+  await context.setGeolocation({ latitude, longitude })
+  await page.addInitScript(() => {
+    const geolocation = navigator.geolocation
+    const request = geolocation.getCurrentPosition.bind(geolocation)
+    geolocation.getCurrentPosition = (...args) => {
+      addEventListener("use-device-position", () => request(...args), { once: true })
+    }
+  })
+
+  await open(page)
+  const deviceForecast = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+  })
+  const forDevice = (url: URL) =>
+    [...deviceForecast].every(([key, value]) => url.searchParams.get(key) === value)
+  const { promise: deviceReady, resolve: releaseDevice } = Promise.withResolvers<void>()
+  await page.route(
+    url => url.hostname === "api.open-meteo.com" && forDevice(url),
+    async route => {
+      await deviceReady
+      await route.fallback()
+    },
+  )
+  await page.route("https://api.bigdatacloud.net/data/reverse-geocode-client?**", route =>
+    route.fulfill({
+      json: forDevice(new URL(route.request().url())) ? { locality: "Tamariu" } : {},
+      headers: { "access-control-allow-origin": "*" },
+    }),
+  )
+
+  const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
+  await expect(wednesday.getByRole("button", { name: "Weather forecast" })).toBeVisible()
+  await page.keyboard.press("f")
+  const fallbackName = page.getByText("Barcelona", { exact: true })
+  await expect(fallbackName).toBeVisible()
+  const deviceRequest = page.waitForRequest(request => forDevice(new URL(request.url())))
+  await page.evaluate(() => dispatchEvent(new Event("use-device-position")))
+  await deviceRequest
+  await expect(fallbackName).toBeVisible()
+  releaseDevice()
+  await expect(page.getByText("Tamariu", { exact: true })).toBeVisible()
 })
 
 test("shades the night and labels Barcelona's sunrise and sunset", async ({ page }) => {

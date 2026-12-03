@@ -10,7 +10,7 @@ export function useWeather(
   enabled: boolean,
 ) {
   const [position, setPosition] = useState<Position>(BARCELONA)
-  const [weather, setWeather] = useState<Weather>(new Map())
+  const [forecast, setForecast] = useState<{ weather: Weather; position: Position }>()
 
   useEffect(() => {
     let current = true
@@ -23,7 +23,7 @@ export function useWeather(
     let current = true
     const load = () =>
       fetchWeather(position)
-        .then(w => current && setWeather(w))
+        .then(weather => current && setForecast({ weather, position }))
         // Weather is decoration: keep what we have and try again next hour.
         .catch(() => {})
     load()
@@ -34,7 +34,11 @@ export function useWeather(
     }
   }, [enabled, position])
 
-  return { position, weather: enabled ? weather : EMPTY }
+  return {
+    position,
+    weather: (enabled && forecast?.weather) || EMPTY,
+    weatherPosition: enabled ? forecast?.position : undefined,
+  }
 }
 
 const EMPTY: Weather = new Map()
