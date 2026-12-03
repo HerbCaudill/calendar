@@ -5,9 +5,17 @@ import type { Settings, View } from "@/hooks/useSettings"
 import type { DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { ContextMenu } from "@base-ui/react/context-menu"
-import { IconCircle, IconCloud, IconPencil, IconPinnedOff, IconPlus } from "@tabler/icons-react"
+import {
+  IconCircle,
+  IconCloud,
+  IconPalette,
+  IconPencil,
+  IconPinnedOff,
+  IconPlus,
+} from "@tabler/icons-react"
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { AddCalendarMenu } from "./AddCalendarMenu"
+import { CalendarColorPicker } from "./CalendarColorPicker"
 import { CalendarModeButton } from "./CalendarModeButton"
 import { GroupDialog } from "./GroupDialog"
 import { MiniMonth } from "./MiniMonth"
@@ -25,6 +33,7 @@ export function Sidebar(
     view,
     onSelectDay,
     onModeChange,
+    onColorChange,
     onSettingsChange,
   }: Props,
 ) {
@@ -68,6 +77,7 @@ export function Sidebar(
             color={calendar.color}
             mode={modeOf(calendar)}
             onModeChange={mode => onModeChange(calendar.id, mode, { pinned: true })}
+            onColorChange={onColorChange && (color => onColorChange(calendar.id, color))}
             onUnpin={() => {
               onModeChange(calendar.id, "hidden", { pinned: false })
               // The context menu traps focus until the unpinned row is removed.
@@ -157,36 +167,60 @@ function SourceRow({
   onModeChange,
   onEdit,
   onUnpin,
-}: {
-  name: string
-  color: string
-  square?: boolean
-  mode: DisplayMode
-  onModeChange: (mode: DisplayMode) => void
-  onEdit?: () => void
-  /** Remove a pinned calendar from the sidebar and hide it in the calendar view. */
-  onUnpin?: () => void
-}) {
+  onColorChange,
+}: SourceRowProps) {
   const unpinItem = useRef<HTMLDivElement>(null)
+  const colorButton = useRef<HTMLButtonElement>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+  const [choosingColor, setChoosingColor] = useState(false)
   const hidden = mode === "hidden"
   const Row = onUnpin ? ContextMenu.Trigger : "div"
+  const colorDot = (
+    <span
+      aria-hidden
+      className={cn(
+        "size-[9px] flex-none",
+        square ? "rounded-[2px]" : "rounded-full",
+        hidden && "opacity-40",
+      )}
+      style={{ backgroundColor: color }}
+    />
+  )
+
   const row = (
     <Row
       onKeyDown={onUnpin ? openRowMenuFromKeyboard : undefined}
+      onContextMenu={event => {
+        const active = document.activeElement
+        returnFocus.current =
+          active instanceof HTMLElement && event.currentTarget.contains(active)
+            ? active
+            : colorButton.current
+      }}
       className={cn(
         "group/row relative flex h-[28px] items-center gap-[9px] text-[13px]",
         hidden ? "text-stone-400" : "text-stone-900",
         onUnpin && "pointer-coarse:h-11",
       )}
     >
-      <span
-        className={cn(
-          "size-[9px] flex-none",
-          square ? "rounded-[2px]" : "rounded-full",
-          hidden && "opacity-40",
-        )}
-        style={{ background: color }}
-      />
+      {onColorChange ? (
+        <button
+          ref={colorButton}
+          type="button"
+          aria-label={`Change color for ${name}`}
+          aria-haspopup="dialog"
+          title={`Change color for ${name}`}
+          onClick={event => {
+            returnFocus.current = event.currentTarget
+            setChoosingColor(true)
+          }}
+          className="-mx-1.5 flex h-full w-[21px] flex-none items-center justify-center rounded hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-400 pointer-coarse:-mx-3 pointer-coarse:w-11"
+        >
+          {colorDot}
+        </button>
+      ) : (
+        colorDot
+      )}
       {onEdit ? (
         <button
           type="button"
@@ -228,17 +262,29 @@ function SourceRow({
             aria-label={name}
             className="rounded-md border border-stone-200 bg-white p-1 text-[13px] text-stone-900 shadow-md outline-none"
           >
-            <ContextMenu.Item
-              ref={unpinItem}
-              onClick={onUnpin}
-              className="flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none focus-visible:bg-stone-100 data-highlighted:bg-stone-100 pointer-coarse:min-h-11"
-            >
+            {onColorChange && (
+              <ContextMenu.Item onClick={() => setChoosingColor(true)} className={rowMenuItem}>
+                <IconPalette size={14} aria-hidden />
+                Change color
+              </ContextMenu.Item>
+            )}
+            <ContextMenu.Item ref={unpinItem} onClick={onUnpin} className={rowMenuItem}>
               <IconPinnedOff size={14} aria-hidden />
               Unpin {name}
             </ContextMenu.Item>
           </ContextMenu.Popup>
         </ContextMenu.Positioner>
       </ContextMenu.Portal>
+      {choosingColor && onColorChange && (
+        <CalendarColorPicker
+          calendar={{ name, color }}
+          onSave={onColorChange}
+          onClose={() => {
+            setChoosingColor(false)
+            requestAnimationFrame(() => (returnFocus.current ?? colorButton.current)?.focus())
+          }}
+        />
+      )}
     </ContextMenu.Root>
   )
 }
@@ -301,6 +347,28 @@ function LayerSwitch({
   )
 }
 
+const rowMenuItem =
+  "flex min-h-8 cursor-pointer items-center gap-2 rounded px-2 outline-none focus-visible:bg-stone-100 data-highlighted:bg-stone-100 pointer-coarse:min-h-11"
+
+type SourceRowProps = {
+  /** Calendar or group name. */
+  name: string
+  /** Color used across the calendar views. */
+  color: string
+  /** Show the group marker. */
+  square?: boolean
+  /** Current display mode. */
+  mode: DisplayMode
+  /** Change visibility. */
+  onModeChange: (mode: DisplayMode) => void
+  /** Open the group editor. */
+  onEdit?: () => void
+  /** Remove a pinned calendar from the sidebar and hide it in the calendar view. */
+  onUnpin?: () => void
+  /** Persist a new calendar color. */
+  onColorChange?: (color: string) => Promise<void>
+}
+
 type Props = {
   /** Loaded calendar data. */
   data: CalendarData
@@ -318,6 +386,8 @@ type Props = {
   onSelectDay: (day: DayKey) => void
   /** Change a calendar's or group's display mode. */
   onModeChange: (id: string, mode: DisplayMode, options?: { pinned?: boolean }) => void
+  /** Persist a new calendar color. */
+  onColorChange?: (id: string, color: string) => Promise<void>
   /** Change other settings. */
   onSettingsChange: (changes: Partial<Settings>) => void
 }

@@ -37,6 +37,8 @@ export function createCalendarStore(
   const loadCalendars = () =>
     (calendarsLoaded ??= source.listCalendars().then(calendars => update({ calendars })))
 
+  const saveCalendarColor = source.setCalendarColor?.bind(source)
+
   /** Load one run of consecutive missing weeks. */
   const loadWeeks = async (first: DayKey, weekCount: number) => {
     await loadCalendars()
@@ -151,6 +153,19 @@ export function createCalendarStore(
 
     /** Reload everything loaded so far, such as after signing in. */
     reload,
+
+    /** Update the calendar's color everywhere as soon as the source saves it. */
+    setCalendarColor:
+      saveCalendarColor &&
+      (async (id: string, color: string) => {
+        await loadCalendars()
+        const saved = await saveCalendarColor(id, color)
+        update({
+          calendars: data.calendars.map(calendar =>
+            calendar.id === id ? { ...calendar, color: saved } : calendar,
+          ),
+        })
+      }),
 
     /** Fetch event fields that aren't included in the expanded calendar list. */
     readEventForEditing: source.readEventForEditing?.bind(source),

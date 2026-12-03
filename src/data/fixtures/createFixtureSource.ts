@@ -28,7 +28,19 @@ export function createFixtureSource(): CalendarSource & TaskSource {
   }
 
   return {
-    listCalendars: async () => fixtureData.calendars,
+    async listCalendars() {
+      const colors = readCalendarColors()
+      return fixtureData.calendars.map(calendar => ({
+        ...calendar,
+        color: colors[calendar.id] ?? calendar.color,
+      }))
+    },
+
+    async setCalendarColor(id, color) {
+      const colors = { ...readCalendarColors(), [id]: color }
+      localStorage.setItem(COLORS_KEY, JSON.stringify(colors))
+      return color
+    },
     searchContacts: async query => ({
       contacts: query ? FIXTURE_CONTACTS.filter(contact => contactMatches(contact, query)) : [],
     }),
@@ -130,6 +142,15 @@ export function createFixtureSource(): CalendarSource & TaskSource {
 
 /** Cache by both calendar and event because invitations share the event ID. */
 const keyOf = (event: CalendarEvent) => `${event.calendarId}:${event.id}`
+
+/** Load the saved colors for the demo calendars. */
+function readCalendarColors(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(COLORS_KEY) ?? "{}") ?? {}
+  } catch {
+    return {}
+  }
+}
 
 /** Expand edited fixture masters only over the requested range. */
 const occurrences = (event: CalendarEvent, range: Interval, cutoff?: Date): CalendarEvent[] => {
@@ -278,6 +299,9 @@ const toAttendees = (
     }
   }),
 ]
+
+/** Keep demo color preferences separate from the signed-in calendar list. */
+const COLORS_KEY = "calendar:fixture-colors"
 
 /** Contacts outside the fictional calendar's event history. */
 const FIXTURE_CONTACTS: Contact[] = [

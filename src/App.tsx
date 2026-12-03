@@ -105,6 +105,7 @@ export function App(
             view={view}
             onSelectDay={day => goTo(day, true)}
             onModeChange={setMode}
+            onColorChange={store.setCalendarColor}
             onSettingsChange={update}
           />
           <div className="flex min-w-0 flex-1 flex-col">

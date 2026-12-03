@@ -1,3 +1,4 @@
+import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import type { Calendar, CalendarEvent, CalendarSource, Interval } from "../types"
 import type { GoogleApi } from "./createGoogleApi"
 import { createGoogleEditor } from "./createGoogleEditor"
@@ -15,6 +16,7 @@ export function createGoogleSource(
   { api, cache, now = () => new Date() }: Options,
 ): GoogleSource {
   let calendars: Calendar[] = []
+  let calendarChanges = Promise.resolve()
   const synced = new Map<string, Promise<SyncedCalendar>>()
   const listeners = new Set<() => void>()
   const editor = createGoogleEditor(api)
@@ -97,10 +99,30 @@ export function createGoogleSource(
     await next
   }
 
+  /** Serialize calendar list changes so a background refresh cannot overwrite a saved color. */
+  const changeCalendars = <T>(change: () => Promise<T>) => {
+    const result = calendarChanges.then(change)
+    calendarChanges = result.then(
+      () => undefined,
+      () => undefined,
+    )
+    return result
+  }
+
   /** Fetch the calendar list from Google and cache it. */
-  const refreshCalendars = async () => {
-    calendars = (await listAllCalendars(api)).map(toCalendar)
-    await cache.set(CALENDARS_KEY, calendars)
+  const refreshCalendars = () =>
+    changeCalendars(async () => {
+      calendars = (await listAllCalendars(api)).map(toCalendar)
+      await cache.set(CALENDARS_KEY, calendars)
+      return calendars
+    })
+
+  /** Read calendars from memory or the cache, before falling back to Google. */
+  const listCalendars = async () => {
+    if (!calendars.length) {
+      const cached = await cache.get<Calendar[]>(CALENDARS_KEY)
+      if (!calendars.length) calendars = cached ?? (await refreshCalendars())
+    }
     return calendars
   }
 
@@ -111,11 +133,27 @@ export function createGoogleSource(
   }
 
   return {
-    /** Calendars from memory or the cache, so the first view doesn't wait for Google; sync refreshes them. */
-    async listCalendars() {
-      if (!calendars.length)
-        calendars = (await cache.get<Calendar[]>(CALENDARS_KEY)) ?? (await refreshCalendars())
-      return calendars
+    listCalendars,
+
+    async setCalendarColor(id, color) {
+      await listCalendars()
+      return changeCalendars(async () => {
+        const entry = await api.patch<GoogleCalendarListEntry>(
+          `/users/me/calendarList/${encodeURIComponent(id)}`,
+          {
+            backgroundColor: color,
+            foregroundColor: contrastingTextColor(color) === "#fff" ? "#ffffff" : "#000000",
+          },
+          { colorRgbFormat: true },
+        )
+        const saved = entry.backgroundColor ?? color
+        calendars = calendars.map(calendar =>
+          calendar.id === id ? { ...calendar, color: saved } : calendar,
+        )
+        // Google has saved the color even if this device cannot update its cache.
+        await cache.set(CALENDARS_KEY, calendars).catch(() => undefined)
+        return saved
+      })
     },
 
     async listEvents({ start, end }) {

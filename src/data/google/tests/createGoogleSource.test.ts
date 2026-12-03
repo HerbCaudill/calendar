@@ -140,6 +140,28 @@ describe("createGoogleSource", () => {
       { start: new Date("2026-12-02T15:00:00+01:00"), end: new Date("2026-12-02T16:15:00+01:00") },
     ])
   })
+
+  it("saves a read-only calendar's color in the calendar list and refreshes the cache", async () => {
+    const cache = new Map<string, unknown>()
+    const { source, api } = setup(cache)
+    const id = "es.spain#holiday@group.v.calendar.google.com"
+    await source.listCalendars()
+    vi.mocked(api.patch).mockResolvedValue({ backgroundColor: "#995522" })
+
+    await expect(source.setCalendarColor!(id, "#995522")).resolves.toBe("#995522")
+    expect(api.patch).toHaveBeenCalledWith(
+      "/users/me/calendarList/es.spain%23holiday%40group.v.calendar.google.com",
+      { backgroundColor: "#995522", foregroundColor: "#ffffff" },
+      { colorRgbFormat: true },
+    )
+    const reloaded = setup(cache)
+    reloaded.server.offline = true
+    for (const current of [source, reloaded.source]) {
+      expect((await current.listCalendars()).find(calendar => calendar.id === id)?.color).toBe(
+        "#995522",
+      )
+    }
+  })
 })
 
 /** Calls to an events list. */

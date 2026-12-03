@@ -100,6 +100,41 @@ test("shows a calendar's visibility button only on hover or focus", async ({ pag
   await expect(herb).toHaveCSS("opacity", "1")
 })
 
+test("changes a calendar color from the keyboard and keeps it after reload", async ({ page }) => {
+  await openCalendar(page)
+  await page.keyboard.press("m")
+  const mode = page.getByRole("button", { name: /^Holidays in Spain:/ })
+  await mode.press("Shift+F10")
+  await expect(page.getByRole("menuitem", { name: "Unpin Holidays in Spain" })).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await expect(page.getByRole("menuitem", { name: "Change color" })).toBeFocused()
+  await page.keyboard.press("Enter")
+  const picker = page.getByRole("dialog", { name: "Color for Holidays in Spain" })
+  await expect(picker.getByText("#d97706", { exact: true })).toBeVisible()
+  const grid = picker.getByRole("grid", { name: "Calendar colors" })
+  const swatch = grid.getByRole("button").nth(1)
+  const color = (await swatch.getAttribute("aria-label"))!
+  const fill = await swatch.evaluate(button => getComputedStyle(button).backgroundColor)
+  await page.keyboard.press("ArrowRight")
+  await expect(swatch).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(picker).toBeHidden()
+  await expect(mode).toBeFocused()
+
+  const holiday = page.getByRole("button", { name: "Constitution Day", exact: true })
+  const dot = page.getByRole("button", { name: "Change color for Holidays in Spain" })
+  await expect(holiday.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
+  await expect(holiday).toHaveCSS("color", "rgb(255, 255, 255)")
+  await expect(dot.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
+
+  await page.reload()
+  await expect(holiday.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
+  await dot.press("Enter")
+  await expect(grid.getByRole("button", { name: color, pressed: true })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dot).toBeFocused()
+})
+
 /** Open the fixture calendar during its example week. */
 async function openCalendar(
   /** Browser page under test. */
