@@ -1,8 +1,9 @@
 import type { ShownEvent } from "@/data/selectDay"
+import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import { cn } from "@/lib/utils"
 import type { CSSProperties } from "react"
 
-/** An all-day event as a tinted chip in its calendar's color. */
+/** An all-day event chip in its calendar's color. */
 export function AllDayChip(
   /** Component props. */
   {
@@ -14,6 +15,7 @@ export function AllDayChip(
     onSelect,
     onDoubleClick,
     offscreen,
+    solid,
   }: Props,
 ) {
   const continuation = continuesBefore
@@ -40,14 +42,16 @@ export function AllDayChip(
       )}
       style={{
         ...style,
-        color: `color-mix(in srgb, ${event.color} 55%, black)`,
+        color: solid
+          ? contrastingTextColor(event.color)
+          : `color-mix(in srgb, ${event.color} 55%, black)`,
       }}
     >
       <span
         aria-hidden="true"
         className="absolute inset-0 rounded-[inherit]"
         style={{
-          background: `color-mix(in srgb, ${event.color} 16%, white)`,
+          backgroundColor: solid ? event.color : `color-mix(in srgb, ${event.color} 16%, white)`,
           clipPath: continuation
             ? `polygon(${continuesBefore ? "6px 0, 0 50%, 6px 100%" : "0 0, 0 100%"}, ${continuesAfter ? "calc(100% - 6px) 100%, 100% 50%, calc(100% - 6px) 0" : "100% 100%, 100% 0"})`
             : undefined,
@@ -75,4 +79,6 @@ type Props = {
   onDoubleClick: () => void
   /** Bars outside the leading viewport stay out of the tab order. */
   offscreen?: boolean
+  /** Fill the chip with the full calendar color in month view. */
+  solid?: boolean
 }

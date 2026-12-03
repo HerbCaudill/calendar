@@ -12,7 +12,7 @@ export async function createAllDayEvent(
   await editor.getByRole("textbox", { name: "Title" }).fill(title)
   await editor.getByRole("checkbox", { name: "All day" }).check()
   await editor.getByLabel("From").fill(from)
-  await editor.getByLabel("To").fill(through)
+  await editor.getByLabel("To", { exact: true }).fill(through)
   await editor.getByRole("button", { name: "Save" }).click()
   await expect(editor).toBeHidden()
 }

@@ -393,6 +393,21 @@ test("fills timed events with their calendar color and keeps the title and time 
   await expect(standup.getByText("16:00")).toHaveCSS("color", "rgb(255, 255, 255)")
 })
 
+test("fills month event strips with the calendar color and keeps the title legible", async ({
+  page,
+}) => {
+  await open(page)
+  await createAllDayEvent(page, { title: "Day off", from: "2026-12-03", through: "2026-12-05" })
+  await page.keyboard.press("m")
+  const month = page.getByTestId("month-scroller")
+  const trip = month.getByRole("button", { name: "Day off", exact: true })
+  await expect(trip).toHaveCSS("color", "rgb(255, 255, 255)")
+  await expect(trip.locator("[aria-hidden]")).toHaveCSS("background-color", "rgb(37, 99, 235)")
+  const holiday = month.getByRole("button", { name: "Constitution Day", exact: true })
+  await expect(holiday).toHaveCSS("color", "rgb(0, 0, 0)")
+  await expect(holiday.locator("[aria-hidden]")).toHaveCSS("background-color", "rgb(217, 119, 6)")
+})
+
 // One hour on the week grid.
 const HOUR = 44
 

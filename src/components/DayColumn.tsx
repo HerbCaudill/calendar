@@ -1,6 +1,7 @@
 import { layoutTimed } from "@/data/layoutTimed"
 import type { DayItems, ShownEvent } from "@/data/selectDay"
 import type { Preview } from "@/hooks/useGridDrag"
+import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import { formatDay, formatTime, formatTimeRange, hourOf, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useMemo, type CSSProperties, type PointerEvent } from "react"
@@ -201,18 +202,12 @@ function EventBlock({
   )
 }
 
-/** Keep the calendar's fill and choose the text color with the higher contrast ratio. */
+/** Keep the calendar's fill and choose the text with higher contrast. */
 function eventColors(
   /** Calendar or group color in hex. */
   color: string,
 ): CSSProperties {
-  const hex = color.length === 4 ? color.replace(/[\da-f]/gi, "$&$&") : color
-  const [red, green, blue] = [1, 3, 5].map(offset => {
-    const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-  })
-  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
-  return { backgroundColor: color, color: luminance > TEXT_COLOR_CROSSOVER ? "#000" : "#fff" }
+  return { backgroundColor: color, color: contrastingTextColor(color) }
 }
 
 /** Shade the hours before sunrise and after sunset, fading over an hour at each. */
@@ -226,9 +221,6 @@ const nightShading = ({ sunrise, sunset }: Sun, hourPx: number) => {
 const LEFT = 4
 /** Gap at the column's right edge, before any busy stripes. */
 const RIGHT = 6
-
-/** Relative luminance where white and black text have equal contrast. */
-const TEXT_COLOR_CROSSOVER = Math.sqrt(0.05 * 1.05) - 0.05
 
 /** Sunrise and sunset in hours after midnight. */
 type Sun = { sunrise: number; sunset: number }

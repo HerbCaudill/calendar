@@ -165,6 +165,7 @@ function MonthWeek(
           <AllDayChip
             key={`${event.key}:${start}`}
             event={event}
+            solid
             continuesBefore={continuesBefore}
             continuesAfter={continuesAfter}
             className="mx-[9px]"
