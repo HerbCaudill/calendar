@@ -1,3 +1,5 @@
+import { weatherShortcut } from "./constants"
+
 /** Every keyboard shortcut, grouped by where it works, for the reference and hints. */
 export const shortcuts: ShortcutGroup[] = [
   {
@@ -13,6 +15,10 @@ export const shortcuts: ShortcutGroup[] = [
       { keys: ["C"], label: "New event" },
       { keys: ["⌘/"], label: "Keyboard shortcuts" },
     ],
+  },
+  {
+    name: "Day and week views",
+    items: [{ keys: [weatherShortcut.toUpperCase()], label: "Weather forecast" }],
   },
   {
     name: "Focused calendar in the sidebar",

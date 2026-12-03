@@ -8,7 +8,9 @@ import { useElementSize } from "@/hooks/useElementSize"
 import { useEndlessScroll } from "@/hooks/useEndlessScroll"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useGridDrag } from "@/hooks/useGridDrag"
+import { useHotkeys } from "@/hooks/useHotkeys"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
+import { weatherShortcut } from "@/lib/constants"
 import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
@@ -19,6 +21,7 @@ import { DayColumn } from "./DayColumn"
 import { EventPopover } from "./EventPopover"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
+import { WeatherForecast } from "./WeatherForecast"
 import { WeatherStrip } from "./WeatherStrip"
 
 /** Days side by side on an hourly grid, scrolling endlessly sideways a day at a time. */
@@ -88,6 +91,11 @@ export function WeekView(
   )
   const allDayHeight = allDayRows ? allDayRows * ALL_DAY_ROW_HEIGHT + 2 * RAIL_PADDING : 0
   const showWeather = settings.showWeather
+  const [forecastOpen, setForecastOpen] = useState(false)
+  const visibleDays = days.slice(firstVisible, afterVisible)
+  const firstWeatherDay = visibleDays.find(day => weather.get(day)?.length === 24)
+  const openForecast = () => setForecastOpen(true)
+  useHotkeys(showWeather ? { [weatherShortcut]: openForecast } : {})
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selected = useMemo(
     () =>
@@ -130,6 +138,8 @@ export function WeekView(
                 occupiedRows={occupiedRows[i]}
                 showWeather={showWeather}
                 weather={weather.get(day)}
+                weatherFocusable={day === firstWeatherDay}
+                onOpenForecast={openForecast}
                 store={store}
               />
             ))}
@@ -197,6 +207,13 @@ export function WeekView(
           bottom={daysPerView === 1 && (selected.allDay || selected.start.getHours() < 14)}
         />
       )}
+      {showWeather && forecastOpen && (
+        <WeatherForecast
+          days={visibleDays}
+          weather={weather}
+          onClose={() => setForecastOpen(false)}
+        />
+      )}
     </div>
   )
 }
@@ -212,6 +229,8 @@ function DayHeader({
   occupiedRows,
   showWeather,
   weather,
+  weatherFocusable,
+  onOpenForecast,
   store,
 }: {
   day: DayKey
@@ -224,6 +243,10 @@ function DayHeader({
   occupiedRows: number
   showWeather: boolean
   weather?: HourWeather[]
+  /** Keep a single tab stop for opening the forecast across all weather strips. */
+  weatherFocusable: boolean
+  /** Open the forecast for the visible dates. */
+  onOpenForecast: () => void
   store: CalendarStore
 }) {
   const drop = useTaskDrop(store, day)
@@ -236,7 +259,13 @@ function DayHeader({
       style={{ width }}
     >
       {showWeather && weather?.length === 24 && (
-        <WeatherStrip hours={weather} width={width} nowHour={nowHour} />
+        <WeatherStrip
+          hours={weather}
+          width={width}
+          nowHour={nowHour}
+          focusable={weatherFocusable}
+          onOpenForecast={onOpenForecast}
+        />
       )}
       <div
         className={cn(
