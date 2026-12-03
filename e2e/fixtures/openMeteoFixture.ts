@@ -2,7 +2,10 @@
  * Build an Open-Meteo hourly response for November and December 2026, using the mockups'
  * weather for the week of 30 November: rain on Wednesday afternoon, a high of 12° that day.
  */
-export function openMeteoFixture() {
+export function openMeteoFixture(
+  /** Omit this date to simulate a gap in the forecast. */
+  missingDay?: string,
+) {
   const time: string[] = []
   const temperature: number[] = []
   const code: number[] = []
@@ -14,6 +17,7 @@ export function openMeteoFixture() {
     date.setDate(date.getDate() + 1)
   ) {
     const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    if (day === missingDay) continue
     const week = WEEK[day] ?? DEFAULT
     for (let hour = 0; hour < 24; hour++) {
       const condition = week.conditions[hour]

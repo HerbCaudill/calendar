@@ -19,8 +19,22 @@ export function WeatherStrip(
   /** Component props. */
   { day, hours, nextHour, width, nowHour, expanded, temperatureRange, focusable, onToggle }: Props,
 ) {
-  const height = cn("motion-safe:transition-[height]", expanded ? "h-[72px]" : "h-9")
-  if (hours?.length !== 24) return <div className={height} />
+  // Cover the column's left border so the bands meet at midnight.
+  const stripClassName = cn(
+    "relative -left-px w-[calc(100%+1px)] motion-safe:transition-[height]",
+    expanded ? "h-24" : "h-9",
+  )
+  const moonRow = (
+    <span
+      className={cn(
+        "absolute inset-x-0 top-0 flex items-center justify-center overflow-hidden motion-safe:transition-[height]",
+        expanded ? "h-6" : "h-0",
+      )}
+    >
+      {expanded && <Moon day={day} />}
+    </span>
+  )
+  if (hours?.length !== 24) return <div className={stripClassName}>{moonRow}</div>
 
   const { high, low } = dayExtremes(hours)
   const stops = hours
@@ -31,8 +45,7 @@ export function WeatherStrip(
   const sampleHours = width >= 120 ? [3, 9, 15, 21] : width >= 64 ? [6, 18] : []
 
   return (
-    // Cover the column's left border so the bands meet at midnight.
-    <div className={cn("relative -left-px w-[calc(100%+1px)]", height)}>
+    <div className={stripClassName}>
       <button
         type="button"
         aria-label="Weather forecast"
@@ -46,10 +59,11 @@ export function WeatherStrip(
           onToggle()
         }}
       >
+        {moonRow}
         <span
           className={cn(
-            "absolute inset-x-0 top-1 overflow-hidden motion-safe:transition-[height]",
-            expanded ? "h-6" : "h-1.5",
+            "absolute inset-x-0 overflow-hidden motion-safe:transition-[top,height]",
+            expanded ? "top-7 h-6" : "top-1 h-1.5",
           )}
         >
           {hours.map((h, hour) => (
@@ -64,14 +78,13 @@ export function WeatherStrip(
             sampleHours.map(hour => (
               <ConditionSample key={hour} hour={hour} weather={hours[hour]} />
             ))}
-          {expanded && width >= 24 && <Moon day={day} />}
         </span>
       </button>
 
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 motion-safe:transition-[top,height]",
-          expanded ? "top-8 h-6" : "top-3.5 h-1.5",
+          expanded ? "top-14 h-6" : "top-3.5 h-1.5",
         )}
         style={{ background: `linear-gradient(90deg, ${stops})` }}
       >
@@ -110,8 +123,8 @@ export function WeatherStrip(
           role="img"
           aria-label="Current time on weather strip"
           className={cn(
-            "pointer-events-none absolute top-0 w-0.5 -translate-x-1/2 bg-red-500 motion-safe:transition-[height]",
-            expanded ? "h-14" : "h-5",
+            "pointer-events-none absolute w-0.5 -translate-x-1/2 bg-red-500 motion-safe:transition-[top,height]",
+            expanded ? "top-6 h-14" : "top-0 h-5",
           )}
           style={{ left: hourPosition(nowHour) }}
         />
@@ -170,7 +183,7 @@ function ConditionSample({ hour, weather }: ConditionSampleProps) {
   )
 }
 
-/** Draw the day's lunar phase at the center of the conditions band. */
+/** Draw the day's lunar phase. */
 function Moon({ day }: MoonProps) {
   const phase = moonPhase(day)
   const name = MOON_PHASES[phase]
@@ -183,7 +196,7 @@ function Moon({ day }: MoonProps) {
       role="img"
       aria-label={name}
       viewBox="0 0 16 16"
-      className="absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 text-stone-700 drop-shadow-[0_0_2px_white]"
+      className="size-4 max-w-full text-stone-700"
     >
       <title>{name}</title>
       <circle cx="8" cy="8" r="6.5" fill={shape === 4 ? "white" : "currentColor"} />
