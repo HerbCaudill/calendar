@@ -91,7 +91,7 @@ export function CalendarColorPicker(
                     onFocus={() => setActive(index)}
                     onClick={() => void choose(color)}
                     onKeyDown={event => moveFocus(event, index)}
-                    className="flex h-7 w-full items-center justify-center rounded-[4px] hover:ring-2 hover:ring-stone-400 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 pointer-coarse:h-8"
+                    className="flex h-7 w-full items-center justify-center rounded-[4px] hover:not-focus-visible:ring-2 hover:not-focus-visible:ring-stone-400 focus-visible:ring-1 focus-visible:ring-white focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-black pointer-coarse:h-8"
                     style={{ backgroundColor: color, color: contrastingTextColor(color) }}
                   >
                     {index === selected && <IconCheck size={16} stroke={2.5} aria-hidden />}
