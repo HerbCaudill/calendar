@@ -14,21 +14,21 @@ import {
   IconSun,
 } from "@tabler/icons-react"
 
-/** A day's hourly conditions and temperatures, with details drawn over the expanded bands. */
+/** A day's hourly conditions and temperatures, with more detail when expanded. */
 export function WeatherStrip(
   /** Component props. */
-  { day, hours, nextHour, width, nowHour, expanded, temperatureRange, focusable, onToggle }: Props,
+  { day, hours, width, nowHour, expanded, temperatureRange, focusable, onToggle }: Props,
 ) {
   // Cover the column's left border so the bands meet at midnight.
   const stripClassName = cn(
     "relative -left-px w-[calc(100%+1px)] motion-safe:transition-[height]",
-    expanded ? "h-24" : "h-9",
+    expanded ? "h-21" : "h-9",
   )
   const moonRow = (
     <span
       className={cn(
-        "absolute inset-x-0 top-0 flex items-center justify-center overflow-hidden motion-safe:transition-[height]",
-        expanded ? "h-6" : "h-0",
+        "absolute inset-x-0 top-1 flex items-center justify-center overflow-hidden motion-safe:transition-[height]",
+        expanded ? "h-2" : "h-0",
       )}
     >
       {expanded && <Moon day={day} />}
@@ -37,11 +37,11 @@ export function WeatherStrip(
   if (hours?.length !== 24) return <div className={stripClassName}>{moonRow}</div>
 
   const { high, low } = dayExtremes(hours)
-  const stops = hours
-    .map((h, hour) => `${temperatureColor(h.temperature)} ${hourPosition(hour + 0.5)}`)
-    .join(",")
-  const path =
-    expanded && temperatureRange ? temperaturePath(hours, nextHour, temperatureRange) : ""
+  const temperatureGradient = expanded
+    ? undefined
+    : `linear-gradient(90deg, ${hours
+        .map((h, hour) => `${temperatureColor(h.temperature)} ${hourPosition(hour + 0.5)}`)
+        .join(",")})`
   const sampleHours = width >= 120 ? [3, 9, 15, 21] : width >= 64 ? [6, 18] : []
 
   return (
@@ -63,7 +63,7 @@ export function WeatherStrip(
         <span
           className={cn(
             "absolute inset-x-0 overflow-hidden motion-safe:transition-[top,height]",
-            expanded ? "top-7 h-6" : "top-1 h-1.5",
+            expanded ? "top-4 h-6" : "top-1 h-1.5",
           )}
         >
           {hours.map((h, hour) => (
@@ -84,36 +84,12 @@ export function WeatherStrip(
       <div
         className={cn(
           "pointer-events-none absolute inset-x-0 motion-safe:transition-[top,height]",
-          expanded ? "top-14 h-6" : "top-3.5 h-1.5",
+          expanded ? "top-11 h-6" : "top-3.5 h-1.5",
         )}
-        style={{ background: `linear-gradient(90deg, ${stops})` }}
+        style={{ background: temperatureGradient }}
       >
-        {path && (
-          <svg
-            role="img"
-            aria-label="Hourly temperature"
-            className="absolute inset-0 size-full text-sky-950"
-            viewBox="0 0 24 24"
-            preserveAspectRatio="none"
-          >
-            <path
-              d={path}
-              fill="none"
-              stroke="white"
-              strokeWidth={3}
-              strokeOpacity={0.75}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-            <path
-              d={path}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          </svg>
+        {expanded && temperatureRange && (
+          <TemperatureChart hours={hours} range={temperatureRange} />
         )}
         <Mark {...low} label="Low" expanded={expanded} />
         <Mark {...high} label="High" expanded={expanded} />
@@ -124,7 +100,7 @@ export function WeatherStrip(
           aria-label="Current time on weather strip"
           className={cn(
             "pointer-events-none absolute w-0.5 -translate-x-1/2 bg-red-500 motion-safe:transition-[top,height]",
-            expanded ? "top-6 h-14" : "top-0 h-5",
+            expanded ? "top-3 h-14" : "top-0 h-5",
           )}
           style={{ left: hourPosition(nowHour) }}
         />
@@ -133,18 +109,17 @@ export function WeatherStrip(
   )
 }
 
-/** A hairline and small label at the hour of the high or low. */
+/** Label the hour of a daily extreme, with a tick in the compact strip. */
 function Mark({ hour, temperature, label, expanded }: MarkProps) {
-  const left = hourPosition(hour + (expanded ? 0 : 0.5))
+  const left = hourPosition(hour + 0.5)
   return (
     <>
-      <div
-        className={cn(
-          "absolute w-px -translate-x-1/2 bg-stone-500",
-          expanded ? "top-full h-[3px]" : "top-0 h-[calc(100%+3px)]",
-        )}
-        style={{ left }}
-      />
+      {!expanded && (
+        <div
+          className="absolute top-0 h-[calc(100%+3px)] w-px -translate-x-1/2 bg-stone-500"
+          style={{ left }}
+        />
+      )}
       <div
         role="img"
         aria-label={`${label} ${Math.round(temperature)}°`}
@@ -161,24 +136,21 @@ function Mark({ hour, temperature, label, expanded }: MarkProps) {
 function ConditionSample({ hour, weather }: ConditionSampleProps) {
   if (!weather) return null
   const { condition, isDay } = weather
-  const Icon = condition === "clear" && !isDay ? IconMoonStars : CONDITIONS[condition].icon
+  const dryNight = !isDay && condition !== "rain" && condition !== "snow"
+  const Icon = dryNight ? IconMoonStars : CONDITIONS[condition].icon
   const label = describeWeather(weather, hour)
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
-      className="absolute top-1/2 grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center text-stone-900 drop-shadow-[0_0_2px_white]"
+      className="absolute top-1/2 grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center text-white drop-shadow-[0_0_1px_#000a]"
       style={{ left: hourPosition(hour) }}
     >
-      {condition === "partly" && (
-        <IconSun aria-hidden size={11} className="absolute top-0 right-0 text-amber-900" />
+      {isDay && condition === "partly" && (
+        <IconSun aria-hidden size={10} className="absolute top-0 right-0" />
       )}
-      <Icon
-        aria-hidden
-        size={15}
-        className={condition === "partly" ? "relative fill-white" : undefined}
-      />
+      <Icon aria-hidden size={15} />
     </span>
   )
 }
@@ -196,7 +168,7 @@ function Moon({ day }: MoonProps) {
       role="img"
       aria-label={name}
       viewBox="0 0 16 16"
-      className="size-4 max-w-full text-stone-700"
+      className="size-2 max-w-full text-stone-700"
     >
       <title>{name}</title>
       <circle cx="8" cy="8" r="6.5" fill={shape === 4 ? "white" : "currentColor"} />
@@ -212,26 +184,37 @@ function Moon({ day }: MoonProps) {
   )
 }
 
-/** Join adjacent temperatures across midnight and leave gaps for missing readings. */
-function temperaturePath(
-  /** This day's hourly readings. */
-  hours: HourWeather[],
-  /** The following day's midnight reading. */
-  nextHour: HourWeather | undefined,
-  /** The shared range across the visible dates. */
-  { low, high }: TemperatureRange,
-) {
+/** Draw one bar per hour on the visible week's temperature scale. */
+function TemperatureChart({ hours, range: { low, high } }: TemperatureChartProps) {
   const center = (high + low) / 2
   const span = Math.max(2, high - low)
-  const samples = [...hours, nextHour]
-  return samples
-    .map((sample, hour) => {
-      if (!sample || !Number.isFinite(sample.temperature)) return ""
-      const command = Number.isFinite(samples[hour - 1]?.temperature) ? "L" : "M"
-      return `${command}${hour} ${12 - ((sample.temperature - center) / span) * 18}`
-    })
-    .join(" ")
-    .trim()
+
+  return (
+    <svg
+      role="img"
+      aria-label="Hourly temperature"
+      className="absolute inset-0 size-full"
+      viewBox="0 0 24 24"
+      preserveAspectRatio="none"
+    >
+      {hours.map(({ temperature }, hour) => {
+        if (!Number.isFinite(temperature)) return null
+        const fraction = Math.max(-0.5, Math.min(0.5, (temperature - center) / span))
+        // Give the coldest hour a visible bar, even when it defines the lower bound.
+        const height = 15 + fraction * 18
+        return (
+          <rect
+            key={hour}
+            x={hour + 0.08}
+            y={24 - height}
+            width={0.84}
+            height={height}
+            fill={temperatureColor(temperature)}
+          />
+        )
+      })}
+    </svg>
+  )
 }
 
 /** Convert a local hour to a position from the left edge of the day's bands. */
@@ -277,6 +260,13 @@ type TemperatureRange = {
   high: number
 }
 
+type TemperatureChartProps = {
+  /** Hourly readings for the day being drawn. */
+  hours: HourWeather[]
+  /** Temperature range shared by the visible dates. */
+  range: TemperatureRange
+}
+
 type MarkProps = {
   /** Hour of the extreme. */
   hour: number
@@ -284,7 +274,7 @@ type MarkProps = {
   temperature: number
   /** Name of the extreme. */
   label: string
-  /** Align the mark to the chart when expanded. */
+  /** Whether the detailed chart is shown. */
   expanded: boolean
 }
 
@@ -305,8 +295,6 @@ type Props = {
   day: DayKey
   /** The day's 24 hours, when available. */
   hours?: HourWeather[]
-  /** The following day's midnight reading. */
-  nextHour?: HourWeather
   /** The day column's width. */
   width: number
   /** Current hour on today's column. */

@@ -115,7 +115,6 @@ export function WeekView(
   const forecastTemperatures = forecastExpanded
     ? visibleDays
         .flatMap(day => (weather.get(day) ?? []).map(hour => hour.temperature))
-        .concat(weather.get(days[afterVisible])?.[0]?.temperature ?? NaN)
         .filter(Number.isFinite)
     : []
   const temperatureRange = forecastTemperatures.length
@@ -165,7 +164,6 @@ export function WeekView(
                     <WeatherStrip
                       day={day}
                       hours={weather.get(day)}
-                      nextHour={weather.get(days[i + 1])?.[0]}
                       width={columnWidth}
                       nowHour={day === today ? currentHour : undefined}
                       expanded={forecastExpanded}

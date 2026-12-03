@@ -384,6 +384,64 @@ test("tracks the current time on today's weather strip", async ({ page }) => {
   await expect(marker).not.toBeInViewport()
 })
 
+test("plots each hour's temperature on the same scale across the week", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await open(page)
+  await page.keyboard.press("f")
+
+  /** Find the hour bars on the given date. */
+  const bars = (
+    /** Local date in the fixture. */
+    day: string,
+  ) =>
+    page
+      .locator(`[data-day="${day}"][aria-label]`)
+      .getByRole("img", { name: "Hourly temperature" })
+      .locator("rect")
+  const wednesday = bars("2026-12-02")
+  const thursday = bars("2026-12-03")
+  await expect(wednesday).toHaveCount(24)
+  await expect(thursday).toHaveCount(24)
+
+  /** Measure the visible bar in CSS pixels. */
+  const box = async (
+    /** Bar to measure. */
+    bar: Locator,
+  ) => (await bar.boundingBox())!
+  const low = await box(wednesday.nth(7))
+  const high = await box(wednesday.nth(15))
+  expect(high.height).toBeGreaterThan(low.height)
+  expect(high.x).toBeGreaterThan(low.x + low.width)
+  expect(high.y + high.height).toBeCloseTo(low.y + low.height, 0)
+  expect((await box(thursday.nth(15))).height).toBeGreaterThan(high.height)
+  expect(await wednesday.nth(7).getAttribute("fill")).not.toBe(
+    await wednesday.nth(15).getAttribute("fill"),
+  )
+})
+
+test("shows clear, cloudy, and rainy nights in black in both forecast states", async ({ page }) => {
+  await open(page)
+  const tuesday = page.locator('[data-day="2026-12-01"][aria-label]')
+  const wednesday = page.locator('[data-day="2026-12-02"][aria-label]')
+  const nightHours = [
+    tuesday.getByTitle(/^02:00 · Clear night/),
+    wednesday.getByTitle(/^02:00 · Cloudy/),
+    wednesday.getByTitle(/^17:00 · Rain/),
+  ]
+  const daytimeRain = wednesday.getByTitle(/^14:00 · Rain/)
+
+  const strip = wednesday.getByRole("button", { name: "Weather forecast", exact: true })
+  for (const expanded of ["false", "true"]) {
+    await expect(strip).toHaveAttribute("aria-expanded", expanded)
+    for (const hour of nightHours) {
+      await expect(hour).toHaveCSS("background-color", "rgb(0, 0, 0)")
+      await expect(hour).toHaveCSS("background-image", "none")
+    }
+    await expect(daytimeRain).toHaveCSS("background-image", /repeating-linear-gradient/)
+    if (expanded === "false") await page.keyboard.press("f")
+  }
+})
+
 test("expands the forecast in place from the weather strip or the F shortcut", async ({ page }) => {
   await open(page, openMeteoFixture("2026-12-05"))
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click()
@@ -420,6 +478,8 @@ test("expands the forecast in place from the weather strip or the F shortcut", a
   expect(chartBox.width).toBeCloseTo(thick.width, 0)
   expect(rainBox.x + rainBox.width / 2 - thick.x).toBeCloseTo((thick.width * 15) / 24, 0)
   await expect(moon).toBeVisible()
+  await expect(wednesday.getByRole("img", { name: "High 12°" })).toBeVisible()
+  await expect(wednesday.getByRole("img", { name: "Low 9°" })).toBeVisible()
   const moonBox = (await moon.boundingBox())!
   expect(moonBox.y + moonBox.height).toBeLessThan(rainBox.y)
 
