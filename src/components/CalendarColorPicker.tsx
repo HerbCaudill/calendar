@@ -48,7 +48,7 @@ export function CalendarColorPicker(
       onClose={onClose}
       initialFocus={initialFocus}
       dismissible={!saving}
-      className="w-[360px] max-w-[calc(100%-12px)]"
+      className="w-[588px] max-w-[calc(100%-12px)]"
     >
       {selected < 0 && (
         <div className="flex items-center gap-2 text-xs text-stone-600">
@@ -67,10 +67,15 @@ export function CalendarColorPicker(
         role="grid"
         aria-label="Calendar colors"
         aria-busy={saving}
-        className="grid gap-0.5"
+        className="grid gap-0.5 overflow-x-auto p-0.5"
       >
         {calendarPalette.map((row, y) => (
-          <div key={y} role="row" className="grid grid-cols-10 gap-0.5">
+          <div
+            key={y}
+            role="row"
+            className="grid gap-0.5"
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(28px, 1fr))` }}
+          >
             {row.map(({ color, label }, x) => {
               const index = y * columns + x
               return (
@@ -86,8 +91,8 @@ export function CalendarColorPicker(
                     onFocus={() => setActive(index)}
                     onClick={() => void choose(color)}
                     onKeyDown={event => moveFocus(event, index)}
-                    className="flex h-7 w-full items-center justify-center rounded-[4px] text-white hover:ring-2 hover:ring-stone-400 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 pointer-coarse:h-8"
-                    style={{ backgroundColor: color }}
+                    className="flex h-7 w-full items-center justify-center rounded-[4px] hover:ring-2 hover:ring-stone-400 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-900 pointer-coarse:h-8"
+                    style={{ backgroundColor: color, color: contrastingTextColor(color) }}
                   >
                     {index === selected && <IconCheck size={16} stroke={2.5} aria-hidden />}
                   </button>

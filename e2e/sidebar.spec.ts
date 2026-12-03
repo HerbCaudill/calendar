@@ -112,9 +112,9 @@ test("changes a calendar color from the keyboard and keeps it after reload", asy
   const picker = page.getByRole("dialog", { name: "Color for Holidays in Spain" })
   await expect(picker.getByText("#d97706", { exact: true })).toBeVisible()
   const grid = picker.getByRole("grid", { name: "Calendar colors" })
-  const swatch = grid.getByRole("button").nth(1)
-  const color = (await swatch.getAttribute("aria-label"))!
-  const fill = await swatch.evaluate(button => getComputedStyle(button).backgroundColor)
+  const swatch = grid.getByRole("button", { name: "Orange 400" })
+  const fill = "rgb(255, 137, 4)"
+  await expect(swatch).toBeInViewport()
   await page.keyboard.press("ArrowRight")
   await expect(swatch).toBeFocused()
   await page.keyboard.press("Enter")
@@ -124,13 +124,13 @@ test("changes a calendar color from the keyboard and keeps it after reload", asy
   const holiday = page.getByRole("button", { name: "Constitution Day", exact: true })
   const dot = page.getByRole("button", { name: "Change color for Holidays in Spain" })
   await expect(holiday.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
-  await expect(holiday).toHaveCSS("color", "rgb(255, 255, 255)")
+  await expect(holiday).toHaveCSS("color", "rgb(0, 0, 0)")
   await expect(dot.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
 
   await page.reload()
   await expect(holiday.locator("[aria-hidden]")).toHaveCSS("background-color", fill)
   await dot.press("Enter")
-  await expect(grid.getByRole("button", { name: color, pressed: true })).toBeFocused()
+  await expect(grid.getByRole("button", { name: "Orange 400", pressed: true })).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(dot).toBeFocused()
 })
