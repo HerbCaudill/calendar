@@ -173,6 +173,7 @@ export function WeekView(
                 width={columnWidth}
                 hourPx={HOUR_PX}
                 sun={suns[i]}
+                now={now}
                 nowHour={day === today ? currentHour : undefined}
                 selectedKey={selectedKey}
                 preview={preview && day === previewDay ? preview : undefined}

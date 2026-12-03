@@ -16,6 +16,7 @@ export function DayColumn(
     width,
     hourPx,
     sun,
+    now,
     nowHour,
     selectedKey,
     preview,
@@ -68,6 +69,7 @@ export function DayColumn(
           <EventBlock
             key={item.key}
             event={item}
+            past={item.end <= now}
             selected={item.key === selectedKey}
             dragging={item.key === preview?.key}
             onSelect={() => onSelect(item.key)}
@@ -119,6 +121,7 @@ export function DayColumn(
 /** A timed event in its calendar's color, or a hatched busy block. */
 function EventBlock({
   event,
+  past,
   selected,
   dragging,
   style,
@@ -127,6 +130,8 @@ function EventBlock({
   onPointerDown,
 }: {
   event: ShownEvent
+  /** Whether the event has ended. */
+  past: boolean
   selected: boolean
   dragging: boolean
   style: CSSProperties
@@ -162,7 +167,7 @@ function EventBlock({
         dragging && "opacity-40",
         short ? "flex items-center gap-[5px] px-1.5" : "px-[7px] py-1",
       )}
-      style={event.busy ? style : { ...style, ...eventColors(event.color) }}
+      style={event.busy ? style : { ...style, ...eventColors(event.color, past) }}
     >
       {short ? (
         <>
@@ -202,11 +207,15 @@ function EventBlock({
   )
 }
 
-/** Keep the calendar's fill and choose the text with higher contrast. */
+/** Use the calendar color as the fill and keep event text readable. */
 function eventColors(
   /** Calendar or group color in hex. */
   color: string,
+  /** Whether to lighten the fill for a finished event. */
+  past = false,
 ): CSSProperties {
+  // This much white keeps black text readable even with the darkest calendar color.
+  if (past) return { backgroundColor: `color-mix(in srgb, ${color} 35%, white)`, color: "#000" }
   return { backgroundColor: color, color: contrastingTextColor(color) }
 }
 
@@ -236,6 +245,8 @@ type Props = {
   hourPx: number
   /** Sunrise and sunset in hours, or null in polar day or night. */
   sun: Sun | null
+  /** Current time, used to fade finished events. */
+  now: Date
   /** The current hour, on today's column only. */
   nowHour?: number
   /** The selected event's key. */
