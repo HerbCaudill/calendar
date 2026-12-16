@@ -13,7 +13,7 @@ export function selectDay(
   /** Display modes, groups and layers. */
   settings: DisplaySettings,
 ): DayItems {
-  const events = data.eventsByDay.get(day) ?? []
+  const events = (data.eventsByDay.get(day) ?? []).filter(event => !isDeclined(event))
   const busy = data.busyByDay.get(day) ?? {}
   const byId = new Map(data.calendars.map(c => [c.id, c]))
 
@@ -96,6 +96,10 @@ export function selectDay(
   }
 }
 
+/** Whoever owns this copy of the event said no, so it neither shows nor blocks time. */
+const isDeclined = (event: CalendarEvent) =>
+  event.attendees?.some(attendee => attendee.self && attendee.response === "declined") ?? false
+
 /** An organizer's own reply doesn't count toward the guest list. */
 function shouldOutline(
   /** Appointment as read from the calendar. */
@@ -155,7 +159,7 @@ export type ShownEvent = {
   allDay: boolean
   /** Whether this is a free/busy block rather than a readable event. */
   busy: boolean
-  /** The invitation is unaccepted or every guest declined. */
+  /** The invitation is unanswered or tentative, or every guest declined. */
   outlined?: boolean
   /** The color of the calendar or group that shows the event. */
   color: string

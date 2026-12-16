@@ -72,6 +72,24 @@ describe("selectDay", () => {
     expect(onlyUs.allDay[0]).toMatchObject({ key: "us-1", color: us.color })
   })
 
+  it("leaves out meetings Herb declined, including from busy stripes", () => {
+    const declined = {
+      ...event("declined", "herb", 9, 10),
+      attendees: [
+        { name: "Herb", self: true, response: "declined" as const },
+        { name: "Brent", organizer: true, response: "accepted" as const },
+      ],
+    }
+    const schedule = {
+      ...data,
+      eventsByDay: new Map([[DAY, [declined, event("review", "herb", 17, 18)]]]),
+    }
+    const shown = selectDay(schedule, DAY, settings({ team: "hidden" }))
+    expect(shown.timed.map(e => e.title)).toEqual(["review"])
+    const busy = selectDay(schedule, DAY, settings({ herb: "busy", team: "hidden" }))
+    expect(busy.stripes[0].intervals).toEqual([{ start: at(17), end: at(18) }])
+  })
+
   it("outlines unaccepted invitations and meetings where every guest declined", () => {
     const host: Attendee = { name: "Herb", self: true, organizer: true, response: "accepted" }
     const guest: Attendee = { name: "Shane", response: "declined" }
@@ -82,7 +100,6 @@ describe("selectDay", () => {
     const meetings: Record<string, Attendee[]> = {
       unanswered: invite("needsAction"),
       maybe: invite("tentative"),
-      declined: invite("declined"),
       accepted: invite("accepted"),
       alone: [host],
       noGuests: [],
@@ -98,7 +115,6 @@ describe("selectDay", () => {
     expect(shown.timed.filter(e => e.outlined).map(e => e.title)).toEqual([
       "unanswered",
       "maybe",
-      "declined",
       "allDeclined",
     ])
   })
