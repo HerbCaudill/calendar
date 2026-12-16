@@ -1,7 +1,7 @@
 import { atHour } from "@/lib/dates"
 import { describe, expect, it } from "vitest"
 import { selectDay } from "../selectDay"
-import type { Calendar, CalendarEvent, Group } from "../types"
+import type { Attendee, Calendar, CalendarEvent, Group } from "../types"
 import type { CalendarData } from "../CalendarData"
 
 const at = (hour: number) => atHour(DAY, hour)
@@ -50,6 +50,59 @@ const data: CalendarData = {
 }
 
 describe("selectDay", () => {
+  it("shows a matching holiday once using the first visible holiday calendar", () => {
+    const spain = { ...calendars[0], id: "es", holidays: true }
+    const us = { ...spain, id: "us", color: "#cc0000" }
+    const holiday = { ...event("es-1", "es", 0, 24), title: "New Year's Day", allDay: true }
+    const events = [
+      holiday,
+      { ...holiday, id: "us-1", calendarId: "us" },
+      { ...holiday, id: "us-2", calendarId: "us", title: "Another holiday" },
+      { ...holiday, id: "us-3", calendarId: "us", end: at(48) },
+      { ...holiday, id: "personal", calendarId: "herb" },
+    ]
+    const schedule = {
+      ...data,
+      calendars: [spain, us, calendars[0]],
+      eventsByDay: new Map([[DAY, events]]),
+    }
+    const both = selectDay(schedule, DAY, settings({}))
+    expect(both.allDay.map(e => e.key)).toEqual(["es-1", "us-2", "us-3", "personal"])
+    const onlyUs = selectDay(schedule, DAY, settings({ es: "hidden" }))
+    expect(onlyUs.allDay[0]).toMatchObject({ key: "us-1", color: us.color })
+  })
+
+  it("outlines unaccepted invitations and meetings where every guest declined", () => {
+    const host: Attendee = { name: "Herb", self: true, organizer: true, response: "accepted" }
+    const guest: Attendee = { name: "Shane", response: "declined" }
+    const invite = (response: Attendee["response"]) => [
+      { ...host, organizer: false, response },
+      { name: "Brent", organizer: true, response: "accepted" as const },
+    ]
+    const meetings: Record<string, Attendee[]> = {
+      unanswered: invite("needsAction"),
+      maybe: invite("tentative"),
+      declined: invite("declined"),
+      accepted: invite("accepted"),
+      alone: [host],
+      noGuests: [],
+      allDeclined: [host, guest, { name: "Leslie", response: "declined" }],
+      stillWaiting: [host, guest, { name: "Leslie", response: "needsAction" }],
+      attending: [host, guest, { name: "Leslie", response: "accepted" }],
+    }
+    const events = Object.entries(meetings).map(([id, attendees]) => ({
+      ...event(id, "herb", 15, 16),
+      attendees,
+    }))
+    const shown = selectDay({ ...data, eventsByDay: new Map([[DAY, events]]) }, DAY, settings({}))
+    expect(shown.timed.filter(e => e.outlined).map(e => e.title)).toEqual([
+      "unanswered",
+      "maybe",
+      "declined",
+      "allDeclined",
+    ])
+  })
+
   it("shows a detailed calendar's events in its color and nothing from a hidden one", () => {
     const shown = selectDay(data, DAY, settings({ herb: "detailed", team: "hidden" }))
     expect(shown.timed.map(e => [e.title, e.color])).toEqual([

@@ -51,6 +51,7 @@ export function useGridDrag(
         ...times,
         title: current.event?.title ?? "New event",
         color: current.event?.color,
+        outlined: current.event?.outlined,
       })
     }
 
@@ -139,6 +140,8 @@ export type Preview = Times & {
   title: string
   /** The dragged event's color, when moving or resizing an event. */
   color?: string
+  /** Preserve the dragged event's RSVP outline. */
+  outlined?: boolean
 }
 
 /** A drag in progress. */

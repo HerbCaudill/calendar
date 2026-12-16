@@ -19,6 +19,7 @@ export function selectDay(
 
   const shown: ShownEvent[] = []
   const seen = new Set<string>()
+  const holidaySources = new Map<string, string>()
   const stripes: Stripe[] = []
 
   /** Show a calendar's events, or its busy blocks if it shares only free/busy. */
@@ -38,6 +39,13 @@ export function selectDay(
     }
     for (const event of events) {
       if (event.calendarId !== calendar.id || seen.has(event.id)) continue
+      // Holiday feeds assign different IDs to the same observance. Keep the first visible copy.
+      if (calendar.holidays && event.allDay) {
+        const key = `${event.start.getTime()}:${event.end.getTime()}:${event.title}`
+        const first = holidaySources.get(key)
+        if (first && first !== calendar.id) continue
+        holidaySources.set(key, calendar.id)
+      }
       seen.add(event.id)
       shown.push({
         key: event.id,
@@ -46,6 +54,7 @@ export function selectDay(
         end: event.end,
         allDay: event.allDay,
         busy: false,
+        outlined: shouldOutline(event),
         color,
         source,
         event,
@@ -85,6 +94,19 @@ export function selectDay(
     stripes,
     tasks: settings.showTasks ? (data.tasksByDay.get(day) ?? []) : [],
   }
+}
+
+/** An organizer's own reply doesn't count toward the guest list. */
+function shouldOutline(
+  /** Appointment as read from the calendar. */
+  event: CalendarEvent,
+) {
+  const guests = event.attendees?.filter(attendee => !attendee.organizer)
+  if (!guests?.length) return false
+  return (
+    guests.some(guest => guest.self && guest.response !== "accepted") ||
+    guests.every(guest => guest.response === "declined")
+  )
 }
 
 const stripe = (
@@ -133,6 +155,8 @@ export type ShownEvent = {
   allDay: boolean
   /** Whether this is a free/busy block rather than a readable event. */
   busy: boolean
+  /** The invitation is unaccepted or every guest declined. */
+  outlined?: boolean
   /** The color of the calendar or group that shows the event. */
   color: string
   /** Name of the calendar or group that shows it. */

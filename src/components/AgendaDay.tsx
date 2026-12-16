@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { BusyBar } from "./BusyBar"
 import { Dot } from "./Dot"
+import { eventColors } from "./eventColors"
 import { TaskItem } from "./TaskItem"
 import { WeatherStrip } from "./WeatherStrip"
 import { WeatherSummary } from "./WeatherSummary"
@@ -136,8 +137,8 @@ function AgendaEvent({
             )}
           </span>
           <span
-            className="w-1 shrink-0 self-stretch rounded-sm"
-            style={{ background: event.color }}
+            className={cn("w-1 shrink-0 self-stretch rounded-sm", event.outlined && "border")}
+            style={eventColors(event.color, event.outlined)}
           />
         </>
       ) : (
@@ -146,7 +147,7 @@ function AgendaEvent({
             {event.allDay ? "All day" : formatTimeRange(event.start, event.end)}
           </span>
           <span className="mt-1.5 flex">
-            <Dot color={event.color} size={7} />
+            <Dot color={event.color} size={7} outlined={event.outlined} />
           </span>
         </>
       )}

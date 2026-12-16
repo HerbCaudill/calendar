@@ -42,21 +42,27 @@ export function AllDayChip(
       )}
       style={{
         ...style,
-        color: solid
-          ? contrastingTextColor(event.color)
-          : `color-mix(in srgb, ${event.color} 55%, black)`,
+        color:
+          solid && !event.outlined
+            ? contrastingTextColor(event.color)
+            : `color-mix(in srgb, ${event.color} 55%, black)`,
       }}
     >
       <span
         aria-hidden="true"
         className="absolute inset-0 rounded-[inherit]"
         style={{
-          backgroundColor: solid ? event.color : `color-mix(in srgb, ${event.color} 16%, white)`,
+          backgroundColor:
+            solid || event.outlined ? event.color : `color-mix(in srgb, ${event.color} 16%, white)`,
           clipPath: continuation
             ? `polygon(${continuesBefore ? "6px 0, 0 50%, 6px 100%" : "0 0, 0 100%"}, ${continuesAfter ? "calc(100% - 6px) 100%, 100% 50%, calc(100% - 6px) 0" : "100% 100%, 100% 0"})`
             : undefined,
         }}
-      />
+      >
+        {event.outlined && (
+          <span className="absolute inset-px rounded-[inherit] bg-white [clip-path:inherit]" />
+        )}
+      </span>
       <span className="relative">{event.title}</span>
     </button>
   )

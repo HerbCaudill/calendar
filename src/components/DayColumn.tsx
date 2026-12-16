@@ -2,11 +2,11 @@ import { layoutTimed } from "@/data/layoutTimed"
 import type { DayItems, ShownEvent } from "@/data/selectDay"
 import type { HourWeather } from "@/data/weather/types"
 import type { Preview } from "@/hooks/useGridDrag"
-import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import { formatDay, formatTime, formatTimeRange, hourOf, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useMemo, type CSSProperties, type PointerEvent } from "react"
 import { Dot } from "./Dot"
+import { eventColors } from "./eventColors"
 import { WeatherSpine } from "./WeatherSpine"
 
 /** One day of the hourly grid: events, busy blocks, busy stripes, the now line and any drag preview. */
@@ -109,7 +109,7 @@ export function DayColumn(
             height: Math.max(18, y(preview.end) - y(preview.start) - 2),
             left,
             width: usable - 1,
-            ...(preview.color && eventColors(preview.color)),
+            ...(preview.color && eventColors(preview.color, preview.outlined)),
           }}
         >
           <div className="truncate text-[11.5px] leading-[14px] font-semibold">{preview.title}</div>
@@ -190,7 +190,7 @@ function EventBlock({
         short ? "flex items-center gap-[5px] px-1.5" : "px-[7px] py-1",
         narrow && "rounded-[3px] px-px py-0.5",
       )}
-      style={event.busy ? style : { ...style, ...eventColors(event.color, past) }}
+      style={event.busy ? style : { ...style, ...eventColors(event.color, event.outlined, past) }}
     >
       {narrow ? (
         <span
@@ -252,18 +252,6 @@ function EventBlock({
       )}
     </div>
   )
-}
-
-/** Use the calendar color as the fill and keep event text readable. */
-function eventColors(
-  /** Calendar or group color in hex. */
-  color: string,
-  /** Whether to lighten the fill for a finished event. */
-  past = false,
-): CSSProperties {
-  // This much white keeps black text readable even with the darkest calendar color.
-  if (past) return { backgroundColor: `color-mix(in srgb, ${color} 35%, white)`, color: "#000" }
-  return { backgroundColor: color, color: contrastingTextColor(color) }
 }
 
 /** Shade the hours before sunrise and after sunset, fading over an hour at each. */

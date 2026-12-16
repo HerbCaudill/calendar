@@ -1,5 +1,4 @@
 import { selectDay } from "@/data/selectDay"
-import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import {
   addDays,
   daysBetween,
@@ -12,6 +11,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useEffect, useState } from "react"
 import { AgendaDay } from "./AgendaDay"
+import { eventColors } from "./eventColors"
 import { EventPopover } from "./EventPopover"
 import type { PhoneControls, ViewProps } from "./types"
 
@@ -76,9 +76,10 @@ export function PhoneMonth(
                     key={event.key}
                     className={cn(
                       "truncate rounded-[3px] px-0.5 text-[10px] leading-[15px] font-medium",
+                      event.outlined && "border leading-[13px]",
                       event.end <= now && "opacity-50",
                     )}
-                    style={{ background: event.color, color: contrastingTextColor(event.color) }}
+                    style={eventColors(event.color, event.outlined)}
                   >
                     {event.title}
                   </span>
@@ -88,8 +89,12 @@ export function PhoneMonth(
                     {recurring.slice(0, 3).map(event => (
                       <span
                         key={event.key}
-                        className={cn("size-1.5 rounded-full", event.end <= now && "opacity-50")}
-                        style={{ background: event.color }}
+                        className={cn(
+                          "size-1.5 rounded-full",
+                          event.outlined && "border",
+                          event.end <= now && "opacity-50",
+                        )}
+                        style={eventColors(event.color, event.outlined)}
                       />
                     ))}
                   </span>

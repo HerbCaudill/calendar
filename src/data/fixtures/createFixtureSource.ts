@@ -32,6 +32,7 @@ export function createFixtureSource(): CalendarSource & TaskSource {
       const colors = readCalendarColors()
       return fixtureData.calendars.map(calendar => ({
         ...calendar,
+        holidays: Object.hasOwn(fixtureData.holidays, calendar.id),
         color: colors[calendar.id] ?? calendar.color,
       }))
     },

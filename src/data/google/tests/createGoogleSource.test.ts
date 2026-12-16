@@ -21,6 +21,7 @@ describe("createGoogleSource", () => {
       {
         id: "es.spain#holiday@group.v.calendar.google.com",
         name: "Holidays in Spain",
+        holidays: true,
         color: "#e17100",
         access: "events",
         kind: "mine",

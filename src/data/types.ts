@@ -12,6 +12,8 @@ export type Calendar = {
   access: "events" | "freeBusy"
   /** Herb's own and subscribed calendars are listed; other people's appear through groups. */
   kind: "mine" | "person"
+  /** Whether this is a holiday feed whose dates can overlap other feeds. */
+  holidays?: boolean
   /** Whether Herb can add and change events. */
   writable?: boolean
   /** Whether this is the signed-in user's primary calendar. */

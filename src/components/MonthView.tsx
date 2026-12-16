@@ -216,7 +216,7 @@ function MonthDay(
             inFocusMonth ? "text-stone-900" : "text-stone-500",
           )}
         >
-          <Dot color={event.color} />
+          <Dot color={event.color} outlined={event.outlined} />
           <span className="flex-none text-stone-400 tabular-nums">{formatTime(event.start)}</span>
           <span className="truncate">{event.busy ? `${event.title} · busy` : event.title}</span>
         </Element>

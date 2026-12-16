@@ -124,7 +124,11 @@ export function createGoogleSource(
       const cached = await cache.get<Calendar[]>(CALENDARS_KEY)
       if (!calendars.length) calendars = cached ?? (await refreshCalendars())
     }
-    return calendars.map(calendar => ({ ...calendar, color: nearestCalendarColor(calendar.color) }))
+    return calendars.map(calendar => ({
+      ...calendar,
+      color: nearestCalendarColor(calendar.color),
+      ...(calendar.id.endsWith("#holiday@group.v.calendar.google.com") && { holidays: true }),
+    }))
   }
 
   /** Write, then pull the result back so the cache matches Google. */

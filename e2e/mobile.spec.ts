@@ -11,6 +11,17 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/?fixtures")
 })
 
+test("fills an outlined invitation as soon as I accept", async ({ page }) => {
+  const invite = page.getByRole("button", { name: /^1:1 with Brent,/ })
+  const confirmed = page.getByRole("button", { name: /^Board prep with Shane,/ })
+  await expect(invite).toHaveCSS("background-color", "rgb(255, 255, 255)")
+  const color = await confirmed.evaluate(element => getComputedStyle(element).backgroundColor)
+  await expect(invite).toHaveCSS("border-color", color)
+  await invite.tap()
+  await page.getByRole("group", { name: "Reply" }).getByRole("button", { name: "Yes" }).tap()
+  await expect(invite).toHaveCSS("background-color", color)
+})
+
 test("keeps the morning in view as the forecast and tasks load", async ({ page }) => {
   const grid = page.getByTestId("week-scroller")
   await expect(grid.getByRole("button", { name: "Weather forecast" }).first()).toBeVisible()
