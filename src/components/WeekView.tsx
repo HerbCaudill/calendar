@@ -12,7 +12,15 @@ import { useHotkeys } from "@/hooks/useHotkeys"
 import { useTaskDrop } from "@/hooks/useTaskDrop"
 import { useWeatherLocation } from "@/hooks/useWeatherLocation"
 import { weatherShortcut } from "@/lib/constants"
-import { addDays, daysBetween, formatDay, hourOf, toDayKey, type DayKey } from "@/lib/dates"
+import {
+  addDays,
+  daysBetween,
+  formatDay,
+  hourOf,
+  startOfWeek,
+  toDayKey,
+  type DayKey,
+} from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { IconSunrise, IconSunset } from "@tabler/icons-react"
 import {
@@ -28,6 +36,7 @@ import { AllDayChip } from "./AllDayChip"
 import { ALL_DAY_ROW_HEIGHT } from "./constants"
 import { DayColumn } from "./DayColumn"
 import { EventPopover } from "./EventPopover"
+import { PhoneDate } from "./PhoneDate"
 import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
 import { WeatherStrip } from "./WeatherStrip"
@@ -37,6 +46,7 @@ export function WeekView(
   /** Component props. */
   {
     daysPerView,
+    mobile,
     store,
     data,
     settings,
@@ -49,6 +59,10 @@ export function WeekView(
   }: Props,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const single = mobile && daysPerView === 1
+  const compact = mobile && daysPerView === 7
+  const hourPx = mobile ? 50 : HOUR_PX
+  const firstHour = mobile ? 8 : FIRST_HOUR
   const { width } = useElementSize(scrollRef)
   const columnWidth = width ? (width - GUTTER) / daysPerView : 0
   const [leadingDay, setLeadingDay] = useState(target.day)
@@ -83,8 +97,8 @@ export function WeekView(
 
   // Open on the working day rather than midnight.
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = FIRST_HOUR * HOUR_PX - 10
-  }, [])
+    if (scrollRef.current) scrollRef.current.scrollTop = firstHour * hourPx - 10
+  }, [hourPx, firstHour])
 
   const firstVisible = Math.max(
     0,
@@ -106,10 +120,13 @@ export function WeekView(
   const occupiedRows = layouts.flatMap(layout => layout.rowsByDay)
   const allDayRows = Math.max(
     0,
-    ...layouts[1].rowsByDay.map((rows, i) => rows + items[firstVisible + i].tasks.length),
+    ...layouts[1].rowsByDay.map((rows, i) => {
+      const tasks = items[firstVisible + i].tasks.length
+      return rows + (compact ? Math.min(tasks, 1) : tasks)
+    }),
   )
   const allDayHeight = allDayRows ? allDayRows * ALL_DAY_ROW_HEIGHT + 2 * RAIL_PADDING : 0
-  const showWeather = settings.showWeather
+  const showWeather = settings.showWeather && (!mobile || daysPerView === 3)
   const [forecastExpanded, setForecastExpanded] = useState(false)
   const visibleDays = days.slice(firstVisible, afterVisible)
   const firstWeatherDay = visibleDays.find(day => weather.get(day)?.length === 24)
@@ -145,35 +162,58 @@ export function WeekView(
   const editOnDoubleClick = useDoubleClickEdit(deselect)
   useEventHotkeys(selected?.event, deselect)
   const { preview, startEventDrag, startCreateDrag } = useGridDrag({
-    hourPx: HOUR_PX,
+    hourPx,
     columnWidth,
     onSelect: setSelectedKey,
   })
   const previewDay = preview && toDayKey(preview.start)
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0 flex flex-col">
+      {single && (
+        <div className="grid shrink-0 grid-cols-7 border-b border-stone-200">
+          {Array.from({ length: 7 }, (_, i) => {
+            const date = addDays(startOfWeek(leadingDay, 0), i)
+            return (
+              <PhoneDate
+                key={date}
+                day={date}
+                today={date === today}
+                selected={date === leadingDay}
+                hours={weather.get(date)}
+                onDay={mobile.onDay}
+              />
+            )
+          })}
+        </div>
+      )}
       <div
         ref={scrollRef}
         data-testid="week-scroller"
-        className="absolute inset-0 snap-x snap-mandatory overflow-auto overscroll-none"
-        style={{ scrollPaddingLeft: GUTTER }}
+        className="relative min-h-0 flex-1 snap-x snap-mandatory overflow-auto overscroll-none"
+        style={{ scrollPaddingLeft: GUTTER, overflowAnchor: mobile ? "none" : undefined }}
       >
         <div className="relative" style={{ width: GUTTER + days.length * columnWidth }}>
-          {/* Day headers and the all-day area stay put while the hours scroll. */}
-          <div className="sticky top-0 z-20 flex border-b border-stone-200 bg-white">
+          {/* Let a very tall all-day area scroll away so the hours remain reachable. */}
+          <div
+            className="sticky top-0 z-20 flex border-b border-stone-200 bg-white"
+            style={mobile ? { top: `min(0px, 35dvh - ${allDayHeight + 80}px)` } : undefined}
+          >
             <div className="sticky left-0 z-10 flex-none bg-white" style={{ width: GUTTER }} />
             {days.map((day, i) => (
               <DayHeader
                 key={day}
                 day={day}
                 isToday={day === today}
+                mobile={mobile}
+                daysPerView={daysPerView}
                 items={items[i]}
                 width={columnWidth}
                 allDayHeight={allDayHeight}
                 occupiedRows={occupiedRows[i]}
                 weatherStrip={
-                  showWeather && (
+                  showWeather &&
+                  (!mobile || weather.size > 0) && (
                     <WeatherStrip
                       day={day}
                       hours={weather.get(day)}
@@ -207,7 +247,7 @@ export function WeekView(
                     event={event}
                     continuesBefore={continuesBefore}
                     continuesAfter={continuesAfter}
-                    className="mx-1.5"
+                    className={compact ? "mx-px px-0.5" : "mx-1.5"}
                     style={{
                       gridColumn: `${from + start + 1} / ${from + end + 1}`,
                       gridRow: row + 1,
@@ -221,14 +261,16 @@ export function WeekView(
             </div>
           </div>
           <div className="flex">
-            <HourGutter sun={sunTimes(leadingDay, position)} />
+            <HourGutter sun={sunTimes(leadingDay, position)} hourPx={hourPx} />
             {days.map((day, i) => (
               <DayColumn
                 key={day}
                 day={day}
                 items={items[i]}
                 width={columnWidth}
-                hourPx={HOUR_PX}
+                hourPx={hourPx}
+                hours={single ? weather.get(day) : undefined}
+                phone={!!mobile}
                 sun={suns[i]}
                 now={now}
                 nowHour={day === today ? currentHour : undefined}
@@ -262,6 +304,8 @@ export function WeekView(
 function DayHeader({
   day,
   isToday,
+  mobile,
+  daysPerView,
   items,
   width,
   allDayHeight,
@@ -271,6 +315,8 @@ function DayHeader({
 }: {
   day: DayKey
   isToday: boolean
+  mobile: ViewProps["mobile"]
+  daysPerView: number
   items: DayItems
   width: number
   allDayHeight: number
@@ -285,52 +331,89 @@ function DayHeader({
       data-day={day}
       aria-label={formatDay(day, "long")}
       {...drop.handlers}
-      className={cn("relative flex-none border-l border-stone-100", drop.over && "bg-stone-100")}
+      className={cn(
+        "relative flex-none border-l border-stone-100",
+        mobile && "flex flex-col",
+        drop.over && "bg-stone-100",
+      )}
       style={{ width }}
     >
-      {weatherStrip}
+      {mobile ? (
+        daysPerView !== 1 && (
+          <>
+            <PhoneDate
+              day={day}
+              selected={day === mobile.focus}
+              today={isToday}
+              onDay={mobile.onDay}
+              wide={daysPerView === 3}
+              hours={daysPerView === 7 ? mobile.weather.get(day) : undefined}
+            />
+            {weatherStrip}
+          </>
+        )
+      ) : (
+        <>
+          {weatherStrip}
+          <div
+            className={cn(
+              "flex h-[50px] gap-1.5 px-3",
+              weatherStrip ? "items-end pb-3" : "items-center",
+            )}
+          >
+            <span
+              className={cn(
+                "text-xs leading-6",
+                isToday ? "font-semibold text-stone-900" : "font-medium text-stone-500",
+              )}
+            >
+              {formatDay(day, "weekday")}
+            </span>
+            <span
+              className={cn(
+                "text-[15px] leading-6 font-semibold",
+                isToday
+                  ? "inline-block h-6 min-w-6 rounded-full bg-stone-900 text-center text-white"
+                  : "text-stone-900",
+              )}
+            >
+              {Number(day.slice(8))}
+            </span>
+          </div>
+        </>
+      )}
       <div
-        className={cn(
-          "flex h-[50px] gap-1.5 px-3",
-          weatherStrip ? "items-end pb-3" : "items-center",
-        )}
-      >
-        <span
-          className={cn(
-            "text-xs leading-6",
-            isToday ? "font-semibold text-stone-900" : "font-medium text-stone-500",
-          )}
-        >
-          {formatDay(day, "weekday")}
-        </span>
-        <span
-          className={cn(
-            "text-[15px] leading-6 font-semibold",
-            isToday
-              ? "inline-block h-6 min-w-6 rounded-full bg-stone-900 text-center text-white"
-              : "text-stone-900",
-          )}
-        >
-          {Number(day.slice(8))}
-        </span>
-      </div>
-      <div
-        className="flex flex-col gap-px overflow-hidden px-1.5 [&>*]:shrink-0"
+        className="mt-auto flex flex-col gap-px overflow-hidden px-1.5 [&>*]:shrink-0"
         style={{
           height: allDayHeight,
           paddingTop: Math.min(allDayHeight, RAIL_PADDING + occupiedRows * ALL_DAY_ROW_HEIGHT),
         }}
       >
-        {items.tasks.map(task => (
-          <TaskItem key={task.id} task={task} />
-        ))}
+        {mobile && daysPerView === 7 && items.tasks.length > 0 ? (
+          <button
+            type="button"
+            className="text-center text-xs text-stone-500"
+            aria-label={`${items.tasks.length} tasks on ${formatDay(day, "long")}`}
+            onClick={() => mobile.onDay(day)}
+          >
+            ○ {items.tasks.length}
+          </button>
+        ) : (
+          items.tasks.map(task => <TaskItem key={task.id} task={task} />)
+        )}
       </div>
     </div>
   )
 }
 
 /** Hour labels down the left edge, with sunrise and sunset for the leading day. */
-function HourGutter({ sun }: { sun: { sunrise: number; sunset: number } | null }) {
+function HourGutter({
+  sun,
+  hourPx,
+}: {
+  sun: { sunrise: number; sunset: number } | null
+  hourPx: number
+}) {
   const sunMarks = sun
     ? [
         { hour: sun.sunrise, Icon: IconSunrise, label: "Sunrise" },
@@ -339,19 +422,19 @@ function HourGutter({ sun }: { sun: { sunrise: number; sunset: number } | null }
     : []
   // Hide hour labels a sun label would overlap.
   const hours = Array.from({ length: 23 }, (_, i) => i + 1).filter(hour =>
-    sunMarks.every(mark => Math.abs(mark.hour - hour) * HOUR_PX > 14),
+    sunMarks.every(mark => Math.abs(mark.hour - hour) * hourPx > 14),
   )
   return (
     <div
       className="sticky left-0 z-10 flex-none bg-white"
-      style={{ width: GUTTER, height: 24 * HOUR_PX }}
+      style={{ width: GUTTER, height: 24 * hourPx }}
     >
       {hours.map(hour => (
         <span
           key={hour}
           aria-hidden
           className="absolute right-2 text-[10.5px] leading-[14px] text-stone-400"
-          style={{ top: hour * HOUR_PX - 7 }}
+          style={{ top: hour * hourPx - 7 }}
         >
           {hour}:00
         </span>
@@ -361,7 +444,7 @@ function HourGutter({ sun }: { sun: { sunrise: number; sunset: number } | null }
           key={label}
           title={label}
           className="absolute right-2 flex items-center gap-0.5 text-[10px] leading-[14px] text-stone-500"
-          style={{ top: hour * HOUR_PX - 7 }}
+          style={{ top: hour * hourPx - 7 }}
         >
           <Icon size={11} aria-label={label} />
           {formatHour(hour)}
@@ -387,7 +470,7 @@ const FIRST_HOUR = 7
 const RAIL_PADDING = 4
 
 type Props = ViewProps & {
-  /** 7 for the week view, 1 for the day view. */
+  /** Number of days sharing the screen. */
   daysPerView: number
   /** Hourly weather by day. */
   weather: Weather

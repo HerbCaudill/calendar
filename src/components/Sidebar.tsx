@@ -1,11 +1,12 @@
 import type { CalendarData } from "@/data/CalendarData"
 import { displayModeOf } from "@/data/displayModeOf"
 import type { Calendar, DisplayMode, Group } from "@/data/types"
-import type { Settings, View } from "@/hooks/useSettings"
-import type { DayKey } from "@/lib/dates"
+import type { Settings } from "@/hooks/useSettings"
 import { cn } from "@/lib/utils"
 import { ContextMenu } from "@base-ui/react/context-menu"
 import {
+  IconCheck,
+  IconMinus,
   IconCircle,
   IconCloud,
   IconPalette,
@@ -18,20 +19,17 @@ import { AddCalendarMenu } from "./AddCalendarMenu"
 import { CalendarColorPicker } from "./CalendarColorPicker"
 import { CalendarModeButton } from "./CalendarModeButton"
 import { GroupDialog } from "./GroupDialog"
-import { MiniMonth } from "./MiniMonth"
 import { ModeSwitch } from "./ModeSwitch"
 
-/** The sidebar: a mini month, calendars and groups with display modes, and layers. */
+/** Navigation, calendars and groups with display modes, and layers. */
 export function Sidebar(
   /** Component props. */
   {
     data,
     settings,
     hasTasks,
-    today,
-    focus,
-    view,
-    onSelectDay,
+    navigation,
+    phone,
     onModeChange,
     onColorChange,
     onSettingsChange,
@@ -62,30 +60,63 @@ export function Sidebar(
   const isPinned = (calendar: Calendar) =>
     settings.calendarPins[calendar.id] ?? modeOf(calendar) !== "hidden"
 
+  const Container = phone ? "div" : "nav"
+  const phoneRow = (calendar: Calendar) => {
+    const mode = modeOf(calendar)
+    const enabled = mode !== "hidden"
+    return (
+      <button
+        key={calendar.id}
+        type="button"
+        aria-pressed={enabled}
+        className="flex h-11 w-full items-center gap-5 rounded px-1 text-[15px]"
+        onClick={() => onModeChange(calendar.id, enabled ? "hidden" : "detailed", { pinned: true })}
+      >
+        <span
+          className="grid size-[19px] shrink-0 place-content-center rounded-[5px] border-2 text-white"
+          style={{ borderColor: calendar.color, background: enabled ? calendar.color : undefined }}
+        >
+          {mode === "busy" ? (
+            <IconMinus size={16} />
+          ) : (
+            enabled && <IconCheck size={16} stroke={2.5} />
+          )}
+        </span>
+        <span className="truncate">{calendar.name}</span>
+      </button>
+    )
+  }
+  const more = people.filter(c => !isPinned(c))
   return (
-    <nav
+    <Container
       aria-label="Calendars"
-      className="flex w-[240px] flex-none flex-col overflow-y-auto border-r border-stone-200 bg-white pb-6"
+      className={
+        phone
+          ? "min-h-full pb-6"
+          : "flex w-[240px] flex-none flex-col overflow-y-auto border-r border-stone-200 bg-white pb-6"
+      }
     >
-      <MiniMonth today={today} focus={focus} view={view} onSelectDay={onSelectDay} />
+      {navigation}
 
       <Section title="Calendars">
-        {calendars.filter(isPinned).map(calendar => (
-          <SourceRow
-            key={calendar.id}
-            name={calendar.name}
-            color={calendar.color}
-            mode={modeOf(calendar)}
-            onModeChange={mode => onModeChange(calendar.id, mode, { pinned: true })}
-            onColorChange={onColorChange && (color => onColorChange(calendar.id, color))}
-            onUnpin={() => {
-              onModeChange(calendar.id, "hidden", { pinned: false })
-              // The context menu traps focus until the unpinned row is removed.
-              requestAnimationFrame(() => addCalendar.current?.focus())
-            }}
-          />
-        ))}
-        {calendars.length > 0 && (
+        {phone
+          ? calendars.filter(c => c.kind === "mine" || isPinned(c)).map(phoneRow)
+          : calendars.filter(isPinned).map(calendar => (
+              <SourceRow
+                key={calendar.id}
+                name={calendar.name}
+                color={calendar.color}
+                mode={modeOf(calendar)}
+                onModeChange={mode => onModeChange(calendar.id, mode, { pinned: true })}
+                onColorChange={onColorChange && (color => onColorChange(calendar.id, color))}
+                onUnpin={() => {
+                  onModeChange(calendar.id, "hidden", { pinned: false })
+                  // The context menu traps focus until the unpinned row is removed.
+                  requestAnimationFrame(() => addCalendar.current?.focus())
+                }}
+              />
+            ))}
+        {!phone && calendars.length > 0 && (
           <AddCalendarMenu
             triggerRef={addCalendar}
             calendars={calendars.filter(calendar => !isPinned(calendar))}
@@ -95,25 +126,54 @@ export function Sidebar(
       </Section>
 
       <Section title="Groups">
-        {settings.groups.map(group => (
-          <SourceRow
-            key={group.id}
-            name={group.name}
-            color={group.color}
-            square
-            mode={modeOf(group)}
-            onModeChange={mode => onModeChange(group.id, mode)}
-            onEdit={() => setEditing(group)}
-          />
-        ))}
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          className="mt-1 flex items-center gap-1.5 rounded text-xs text-stone-400 hover:text-stone-700 focus-visible:outline-2 focus-visible:outline-stone-400"
-        >
-          <IconPlus size={13} />
-          New group
-        </button>
+        {settings.groups.map(group =>
+          phone ? (
+            <div key={group.id} className="flex min-h-11 items-center gap-2 px-1">
+              <button
+                type="button"
+                aria-label={`Edit ${group.name}`}
+                onClick={() => setEditing(group)}
+                className="flex h-11 min-w-0 flex-1 items-center gap-5 text-[15px]"
+              >
+                <span
+                  className="mx-1 size-[11px] shrink-0 rounded-[3px]"
+                  style={{ background: group.color }}
+                />
+                <span className="truncate">{group.name}</span>
+              </button>
+              <select
+                className="h-9 w-[100px] rounded-lg bg-stone-100 px-1"
+                aria-label={group.name}
+                value={modeOf(group)}
+                onChange={event => onModeChange(group.id, event.target.value as DisplayMode)}
+              >
+                <option value="hidden">Hidden</option>
+                <option value="busy">Busy only</option>
+                <option value="detailed">Events</option>
+              </select>
+            </div>
+          ) : (
+            <SourceRow
+              key={group.id}
+              name={group.name}
+              color={group.color}
+              square
+              mode={modeOf(group)}
+              onModeChange={mode => onModeChange(group.id, mode)}
+              onEdit={() => setEditing(group)}
+            />
+          ),
+        )}
+        {!phone && (
+          <button
+            type="button"
+            onClick={() => setEditing("new")}
+            className="mt-1 flex items-center gap-1.5 rounded text-xs text-stone-400 hover:text-stone-700 focus-visible:outline-2 focus-visible:outline-stone-400"
+          >
+            <IconPlus size={13} />
+            New group
+          </button>
+        )}
       </Section>
 
       <Section title="Layers">
@@ -132,6 +192,24 @@ export function Sidebar(
           onChange={showWeather => onSettingsChange({ showWeather })}
         />
       </Section>
+      {phone && (
+        <div className="mt-2 border-t border-stone-200 px-5 text-sm text-stone-600">
+          {more.length > 0 && (
+            <details>
+              <summary className="cursor-pointer py-3">Other calendars</summary>
+              {more.map(phoneRow)}
+            </details>
+          )}
+          <button
+            type="button"
+            className="flex h-11 items-center gap-2"
+            onClick={() => setEditing("new")}
+          >
+            <IconPlus size={18} />
+            New group
+          </button>
+        </div>
+      )}
       {editing && (
         <GroupDialog
           group={editing === "new" ? undefined : editing}
@@ -141,7 +219,7 @@ export function Sidebar(
           onClose={() => setEditing(null)}
         />
       )}
-    </nav>
+    </Container>
   )
 }
 
@@ -376,14 +454,10 @@ type Props = {
   settings: Settings
   /** Whether there are snoozed tasks to show. */
   hasTasks: boolean
-  /** Today. */
-  today: DayKey
-  /** The main view's focus day. */
-  focus: DayKey
-  /** The main view. */
-  view: View
-  /** Jump to a day. */
-  onSelectDay: (day: DayKey) => void
+  /** View chooser on phones, mini month on desktop. */
+  navigation: ReactNode
+  /** Use touch controls inside the phone drawer. */
+  phone?: boolean
   /** Change a calendar's or group's display mode. */
   onModeChange: (id: string, mode: DisplayMode, options?: { pinned?: boolean }) => void
   /** Persist a new calendar color. */

@@ -387,6 +387,7 @@ test("tracks the current time on today's weather strip", async ({ page }) => {
 test("plots each hour's temperature on the same scale across the week", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await open(page)
+  await expect(page.getByRole("button", { name: "Weather forecast" }).first()).toBeVisible()
   await page.keyboard.press("f")
 
   /** Find the hour bars on the given date. */

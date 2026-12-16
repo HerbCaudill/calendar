@@ -1,6 +1,6 @@
 # Calendar
 
-Herb's personal desktop calendar: a browser client for the Google Calendar API, with hourly weather, snoozed tasks from his tasks app, continuous scrolling, and calendar groups. See [the v1 plan](plans/001-calendar-v1.md) for what Herb decided and what is still open, and [the mockups](mockups/ui-directions.html) for the chosen design (tabs A2, C and D).
+Herb's personal calendar runs on desktop and phone. It uses the Google Calendar API, with hourly weather, snoozed tasks from his tasks app, continuous scrolling, and calendar groups. See [the v1 plan](plans/001-calendar-v1.md) for what Herb decided and what is still open, and [the mockups](mockups/ui-directions.html) for the desktop design (tabs A2, C and D).
 
 ## Development
 
@@ -14,7 +14,7 @@ Google sign-in uses the authorization-code flow in `server/createGoogleAuthHandl
 
 Snoozed tasks show only on fixtures for now. Herb turned them off with Google rather than run a local bridge to the `tasks` CLI or keep the mini running as a server; the likely way back is joining his tasks space as a DXOS device through a package shared with the tasks repo.
 
-Keep the Google Calendar, weather and tasks data layer separate from the UI, so a later mobile app can reuse it. Use IBM Plex fonts, Tabler icons and the tasks app's monochrome stone palette. Follow the shared `code-style`, `app-design` and `mobile-pwa` skills.
+The phone and desktop layouts share calendar data, filters and editing. Each remembers its own view. Phones start in 3 days. Keep the Google Calendar, weather and tasks data layer separate from the UI. Use IBM Plex fonts, Tabler icons and the tasks app's monochrome stone palette. Follow the shared `code-style`, `app-design` and `mobile-pwa` skills.
 
 `mockups/build.ts` generates `mockups/ui-directions.html` (`node mockups/build.ts`). Run `node mockups/build-mobile.ts` to generate the interactive [phone prototype](mockups/mobile.html) from `mockups/mobile.template.html` and the original four layouts in `mockups/mobile-directions.html`. The phone sidebar switches between Agenda, Day, 3 days, Week and Month above the calendar controls. Leave the mini calendar out of the phone sidebar. `mockups/build-v1.ts` and `ui-directions-v1.html` are the first round, kept for history.
 

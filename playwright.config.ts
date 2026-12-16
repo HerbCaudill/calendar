@@ -15,11 +15,15 @@ export default defineConfig({
     timezoneId: "Europe/Madrid",
     locale: "en-GB",
   },
-  // Desktop only for now: Herb decided the phone needs its own UI.
   projects: [
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 840 } },
+    },
+    {
+      name: "iphone",
+      testMatch: "**/mobile.spec.ts",
+      use: { ...devices["iPhone 13"] },
     },
   ],
   webServer: {

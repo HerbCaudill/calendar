@@ -1,30 +1,17 @@
-import { selectDay, type DayItems, type ShownEvent, type Stripe } from "@/data/selectDay"
-import { useDoubleClickEdit } from "@/hooks/useDoubleClickEdit"
+import { selectDay } from "@/data/selectDay"
 import { useEventHotkeys } from "@/hooks/useEventHotkeys"
 import { useHotkeys } from "@/hooks/useHotkeys"
-import { useTaskDrop } from "@/hooks/useTaskDrop"
-import type { CalendarStore } from "@/data/createCalendarStore"
-import {
-  addDays,
-  daysBetween,
-  formatDay,
-  formatTime,
-  formatTimeRange,
-  toDayKey,
-  type DayKey,
-} from "@/lib/dates"
-import { cn } from "@/lib/utils"
+import { addDays, daysBetween, toDayKey, type DayKey } from "@/lib/dates"
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { BusyBar } from "./BusyBar"
-import { Dot } from "./Dot"
+import { AgendaDay } from "./AgendaDay"
+import { EventPopover } from "./EventPopover"
 import { EventDetail } from "./EventDetail"
-import { TaskItem } from "./TaskItem"
 import type { ViewProps } from "./types"
 
 /** Days as an endless list, with the selected event in a detail pane. */
 export function AgendaView(
   /** Component props. */
-  { store, data, settings, now, target, onFocusChange }: Props,
+  { store, data, settings, now, target, onFocusChange, mobile }: Props,
 ) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(() => ({ start: addDays(target.day, -BEFORE), count: COUNT }))
@@ -140,11 +127,16 @@ export function AgendaView(
       <div
         ref={scrollRef}
         data-testid="agenda-scroller"
-        className="relative w-[520px] flex-none overflow-y-auto overscroll-none border-r border-stone-200 px-[30px] pb-10"
+        className={
+          mobile
+            ? "relative w-full overflow-y-auto overscroll-none px-4 pb-10"
+            : "relative w-[520px] flex-none overflow-y-auto overscroll-none border-r border-stone-200 px-[30px] pb-10"
+        }
       >
         {days.map((day, i) => (
           <AgendaDay
             key={day}
+            mobile={mobile}
             day={day}
             items={items[i]}
             today={today}
@@ -155,173 +147,19 @@ export function AgendaView(
           />
         ))}
       </div>
-      <div className="min-w-0 flex-1 overflow-y-auto bg-stone-50 px-8 py-6">
-        {selected ? (
-          <EventDetail event={selected} onClose={() => setSelectedKey(null)} />
-        ) : (
-          <p className="pt-10 text-center text-[13px] text-stone-400">No event selected</p>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** A day's heading, tasks, events with a now line, and busy bars. */
-function AgendaDay({
-  day,
-  items,
-  today,
-  now,
-  selectedKey,
-  onSelect,
-  store,
-}: {
-  day: DayKey
-  items: DayItems
-  today: DayKey
-  now: Date
-  selectedKey: string | null
-  onSelect: (key: string | null) => void
-  store: CalendarStore
-}) {
-  const drop = useTaskDrop(store, day)
-  const isToday = day === today
-  const events = [...items.allDay, ...items.timed]
-  const nowIndex = isToday ? events.findIndex(event => !event.allDay && event.start > now) : -1
-  const empty = !events.length && !items.tasks.length
-
-  return (
-    <section
-      data-day={day}
-      aria-label={formatDay(day, "long")}
-      {...drop.handlers}
-      className={cn("rounded-md pt-6", drop.over && "bg-stone-100")}
-    >
-      <h2 className="flex items-center gap-2.5 border-b border-stone-200 pb-2">
-        <span className="text-[17px] font-semibold">{formatDay(day, "long")}</span>
-        {isToday && (
-          <span className="rounded bg-stone-900 px-1.5 text-[11px] font-semibold text-white">
-            Today
-          </span>
-        )}
-      </h2>
-      {items.tasks.length > 0 && (
-        <div className="mt-2 flex flex-col gap-2">
-          {items.tasks.map(task => (
-            <TaskItem key={task.id} task={task} size="regular" showSnoozed />
-          ))}
+      {mobile ? (
+        selected && <EventPopover event={selected} onClose={() => setSelectedKey(null)} />
+      ) : (
+        <div className="min-w-0 flex-1 overflow-y-auto bg-stone-50 px-8 py-6">
+          {selected ? (
+            <EventDetail event={selected} onClose={() => setSelectedKey(null)} />
+          ) : (
+            <p className="pt-10 text-center text-[13px] text-stone-400">No event selected</p>
+          )}
         </div>
       )}
-      {empty && <p className="mt-2 text-[13px] text-stone-400">Nothing scheduled</p>}
-      <div className="mt-1">
-        {events.map((event, i) => (
-          <div key={event.key}>
-            {i === nowIndex && <NowLine now={now} />}
-            <AgendaEvent
-              event={event}
-              past={event.end <= now}
-              selected={event.key === selectedKey}
-              onSelect={onSelect}
-            />
-          </div>
-        ))}
-        {isToday && nowIndex === -1 && events.length > 0 && <NowLine now={now} />}
-      </div>
-      {items.stripes.map(stripe => (
-        <AgendaBusy key={stripe.id} day={day} stripe={stripe} now={isToday ? now : undefined} />
-      ))}
-    </section>
-  )
-}
-
-/** One event row; busy blocks show but can't be selected. */
-function AgendaEvent({
-  event,
-  past,
-  selected,
-  onSelect,
-}: {
-  event: ShownEvent
-  past: boolean
-  selected: boolean
-  onSelect: (key: string | null) => void
-}) {
-  const editOnDoubleClick = useDoubleClickEdit(() => onSelect(null))
-  const content = (
-    <>
-      <span className="w-[92px] flex-none pt-px text-[12.5px] text-stone-500 tabular-nums">
-        {event.allDay ? "All day" : formatTimeRange(event.start, event.end)}
-      </span>
-      <span className="mt-1.5 flex">
-        <Dot color={event.color} size={7} />
-      </span>
-      <span className="-mt-px min-w-0 flex-1">
-        <span className="block text-[13.5px] font-medium">
-          {event.busy ? `${event.title} · busy` : event.title}
-        </span>
-        {event.event?.location && (
-          <span className="mt-px block text-xs text-stone-500">{event.event.location}</span>
-        )}
-      </span>
-    </>
-  )
-  const className = cn(
-    "-mx-2.5 mt-[3px] flex w-[calc(100%+20px)] gap-2.5 rounded-[7px] px-2.5 py-[7px] text-left",
-    selected && "bg-stone-100",
-    past && "opacity-45",
-  )
-  if (event.busy) return <div className={className}>{content}</div>
-  return (
-    <button
-      type="button"
-      data-event={event.key}
-      aria-pressed={selected}
-      onClick={() => onSelect(event.key)}
-      onDoubleClick={() => editOnDoubleClick(event)}
-      className={cn(
-        className,
-        "hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-stone-400",
-      )}
-    >
-      {content}
-    </button>
-  )
-}
-
-/** The red now line between past and upcoming events. */
-function NowLine({ now }: { now: Date }) {
-  return (
-    <div
-      aria-label="Now"
-      className="mt-3 flex items-center gap-2 text-[11px] font-semibold text-red-500"
-    >
-      <span>{formatTime(now)}</span>
-      <span className="h-[1.5px] flex-1 bg-red-500" />
     </div>
   )
-}
-
-/** A group's or calendar's busy bar with when it's next free or busy. */
-function AgendaBusy({ day, stripe, now }: { day: DayKey; stripe: Stripe; now?: Date }) {
-  return (
-    <div className="mt-2.5 flex items-center gap-3 text-xs text-stone-500">
-      <span className="flex w-[92px] flex-none items-center gap-1.5 truncate">
-        <span className="size-2 flex-none rounded-[2px]" style={{ background: stripe.color }} />
-        <span className="truncate">{stripe.name}</span>
-      </span>
-      <BusyBar day={day} stripe={stripe} className="h-1 flex-1 rounded-sm" />
-      <span className="w-[110px] flex-none text-right">{availability(stripe, now)}</span>
-    </div>
-  )
-}
-
-/** Describe when a calendar or group is next free or busy. */
-const availability = (stripe: Stripe, now?: Date) => {
-  const from = now ?? new Date(0)
-  const current = stripe.intervals.find(i => i.start <= from && i.end > from)
-  if (current) return `busy until ${formatTime(current.end)}`
-  const next = stripe.intervals.find(i => i.start > from)
-  return next ? `free until ${formatTime(next.start)}` : now ? "free for the day" : "free all day"
 }
 
 /** Days before the target when the list is placed around it. */

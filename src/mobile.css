@@ -56,8 +56,140 @@ body {
 }
 
 /* Desktop shortcut hints have no use on touch screens. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 899px) {
   .hide-on-touch {
     display: none !important;
+  }
+}
+
+.phone-header {
+  gap: 0;
+  padding: 0 4px;
+  min-height: 54px;
+}
+.phone-header button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  color: var(--color-stone-700);
+}
+.phone-drawer section {
+  margin: 8px 18px 0;
+  border-top: 1px solid var(--color-stone-200);
+  padding: 7px 0 0;
+}
+.phone-drawer section h2 {
+  margin: 0 4px 3px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.phone-drawer [role="switch"] {
+  height: 44px;
+  padding: 0 4px;
+  gap: 20px;
+  font-size: 15px;
+}
+.phone-drawer [role="switch"] svg {
+  width: 19px;
+  height: 19px;
+  color: var(--color-stone-700);
+}
+.phone-drawer [role="switch"] > span:last-child {
+  width: 42px;
+  height: 25px;
+}
+.phone-drawer [role="switch"] > span:last-child span {
+  width: 19px;
+  height: 19px;
+  top: 3px;
+  left: 3px;
+}
+.phone-drawer [role="switch"][aria-checked="true"] > span:last-child span {
+  left: 20px;
+}
+.phone-month > .grid button {
+  height: clamp(44px, 8dvh, 66px);
+}
+.phone-sheet article {
+  border: 0;
+  padding: 12px 20px max(22px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.phone-sheet button {
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 15px;
+}
+.phone-sheet button svg {
+  height: 20px;
+  width: 20px;
+}
+.phone-sheet .event-actions {
+  margin-top: 12px;
+  padding-top: 6px;
+}
+.phone-sheet .event-actions button {
+  flex: 1;
+  justify-content: center;
+}
+.phone-sheet article h2 {
+  margin-top: 2px;
+}
+.phone-sheet article p {
+  font-size: 15px;
+}
+[data-phone] dialog form :is(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+[data-phone] dialog form button {
+  min-height: 40px;
+}
+[data-phone] dialog form > div:last-child {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: white;
+  padding-block: 6px;
+}
+@media (max-width: 359px) {
+  .phone-drawer section {
+    margin-inline: 12px;
+  }
+  .phone-drawer section button {
+    font-size: 14px;
+  }
+  .phone-header h1 {
+    font-size: 16px;
+  }
+}
+@media (max-height: 810px) {
+  .phone-marks {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .phone-marks > span:not(.flex) {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    font-size: 0;
+  }
+  .phone-marks > .flex {
+    height: 6px;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .phone-month {
+    flex-direction: row;
+  }
+  .phone-month > div:first-child {
+    width: 52%;
+    overflow: auto;
+  }
+  .phone-month > div:nth-child(2) {
+    border-radius: 0;
+    border-left: 1px solid var(--color-stone-200);
   }
 }

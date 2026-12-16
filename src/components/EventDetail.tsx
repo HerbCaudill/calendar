@@ -115,7 +115,7 @@ export function EventDetail(
       )}
 
       {details && editable && (
-        <div className="mt-5 flex gap-2 border-t border-stone-100 pt-3.5 text-xs text-stone-500">
+        <div className="event-actions mt-5 flex gap-2 border-t border-stone-100 pt-3.5 text-xs text-stone-500">
           <button type="button" onClick={() => editing.edit(details)} className={actionClass}>
             <Kbd>E</Kbd> Edit
           </button>

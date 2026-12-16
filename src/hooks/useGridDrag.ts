@@ -67,9 +67,15 @@ export function useGridDrag(
       else if (current.event?.event) editing.move(current.event.event, current.times)
     }
 
+    const cancel = () => {
+      drag.current = null
+      setPreview(null)
+    }
+    window.addEventListener("pointercancel", cancel)
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerup", onUp)
     return () => {
+      window.removeEventListener("pointercancel", cancel)
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerup", onUp)
     }
@@ -100,7 +106,7 @@ export function useGridDrag(
 
   /** Start sweeping out a new event from a point on an empty part of a day. */
   const startCreateDrag = (event: PointerEvent<HTMLElement>, day: DayKey) => {
-    if (event.button !== 0) return
+    if (event.button !== 0 || event.pointerType === "touch") return
     const top = event.currentTarget.getBoundingClientRect().top
     const hour = Math.floor(((event.clientY - top) / hourPx) * 4) / 4
     drag.current = {

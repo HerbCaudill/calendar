@@ -17,12 +17,23 @@ import {
 /** A day's hourly conditions and temperatures, with more detail when expanded. */
 export function WeatherStrip(
   /** Component props. */
-  { day, hours, width, nowHour, expanded, location, temperatureRange, focusable, onToggle }: Props,
+  {
+    day,
+    hours,
+    width,
+    nowHour,
+    expanded,
+    location,
+    temperatureRange,
+    focusable,
+    compact,
+    onToggle,
+  }: Props,
 ) {
   // Cover the column's left border so the bands meet at midnight.
   const stripClassName = cn(
     "group/weather relative -left-px w-[calc(100%+1px)] motion-safe:transition-[height]",
-    expanded ? "h-21" : "h-9",
+    expanded ? "h-21" : compact ? "h-6" : "h-9",
   )
   const moonRow = (
     <span
@@ -58,8 +69,8 @@ export function WeatherStrip(
         type="button"
         aria-label="Weather forecast"
         aria-expanded={expanded}
-        aria-keyshortcuts={weatherShortcut.toUpperCase()}
-        title={`Weather forecast (${weatherShortcut.toUpperCase()})`}
+        aria-keyshortcuts={compact ? undefined : weatherShortcut.toUpperCase()}
+        title={compact ? undefined : `Weather forecast (${weatherShortcut.toUpperCase()})`}
         tabIndex={focusable ? 0 : -1}
         className="absolute inset-0 w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stone-500"
         onClick={event => {
@@ -104,8 +115,12 @@ export function WeatherStrip(
         {expanded && temperatureRange && (
           <TemperatureChart hours={hours} range={temperatureRange} />
         )}
-        <Mark {...low} label="Low" expanded={expanded} />
-        <Mark {...high} label="High" expanded={expanded} />
+        {(!compact || expanded) && (
+          <>
+            <Mark {...low} label="Low" expanded={expanded} />
+            <Mark {...high} label="High" expanded={expanded} />
+          </>
+        )}
       </div>
       {nowHour !== undefined && (
         <div
@@ -315,6 +330,8 @@ type Props = {
   nowHour?: number
   /** Whether to draw the detailed forecast. */
   expanded: boolean
+  /** Omit labels already shown beside an agenda heading. */
+  compact?: boolean
   /** Forecast location, shown beside the first visible moon phase. */
   location?: string
   /** Chart scale shared by the visible dates. */

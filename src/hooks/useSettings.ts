@@ -58,6 +58,7 @@ const read = (): Partial<Settings> => {
 /** Settings before Herb changes anything. */
 const defaults = (groups: Group[]): Settings => ({
   view: "week",
+  phoneView: "three",
   modes: { "holidays-us": "hidden", team: "busy", family: "hidden" },
   calendarPins: {},
   groups,
@@ -70,10 +71,15 @@ const KEY = "calendar:settings"
 /** The calendar's views. */
 export type View = "day" | "week" | "month" | "agenda"
 
+/** The phone also offers a rolling three-day grid. */
+export type PhoneView = View | "three"
+
 /** Persisted display settings. */
 export type Settings = {
   /** The current view. */
   view: View
+  /** Remember the phone view independently of the desktop. */
+  phoneView: PhoneView
   /** Display mode per calendar or group ID. */
   modes: Record<string, DisplayMode>
   /** Explicit pin choices by calendar ID. Calendars without a choice start pinned if visible. */
@@ -82,6 +88,6 @@ export type Settings = {
   groups: Group[]
   /** Whether snoozed tasks show. */
   showTasks: boolean
-  /** Whether weather shows in the week view. */
+  /** Whether to show forecasts. */
   showWeather: boolean
 }

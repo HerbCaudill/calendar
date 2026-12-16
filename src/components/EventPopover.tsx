@@ -1,12 +1,20 @@
 import type { ShownEvent } from "@/data/selectDay"
+import { usePhoneLayout } from "@/hooks/usePhoneLayout"
 import { cn } from "@/lib/utils"
 import { EventDetail } from "./EventDetail"
+import { Modal } from "./Modal"
 
 /** Float the selected event's details over a calendar grid. */
 export function EventPopover(
   /** Component props. */
   { event, onClose, left, bottom }: Props,
 ) {
+  if (usePhoneLayout())
+    return (
+      <Modal title={event.title} sheet onClose={onClose}>
+        <EventDetail event={event} onClose={onClose} />
+      </Modal>
+    )
   return (
     <div
       className={cn(

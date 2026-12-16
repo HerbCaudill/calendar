@@ -1,11 +1,13 @@
 import { layoutTimed } from "@/data/layoutTimed"
 import type { DayItems, ShownEvent } from "@/data/selectDay"
+import type { HourWeather } from "@/data/weather/types"
 import type { Preview } from "@/hooks/useGridDrag"
 import { contrastingTextColor } from "@/lib/contrastingTextColor"
 import { formatDay, formatTime, formatTimeRange, hourOf, type DayKey } from "@/lib/dates"
 import { cn } from "@/lib/utils"
 import { useMemo, type CSSProperties, type PointerEvent } from "react"
 import { Dot } from "./Dot"
+import { WeatherSpine } from "./WeatherSpine"
 
 /** One day of the hourly grid: events, busy blocks, busy stripes, the now line and any drag preview. */
 export function DayColumn(
@@ -15,6 +17,8 @@ export function DayColumn(
     items,
     width,
     hourPx,
+    hours,
+    phone,
     sun,
     now,
     nowHour,
@@ -27,8 +31,14 @@ export function DayColumn(
   }: Props,
 ) {
   const placed = useMemo(() => layoutTimed(items.timed), [items.timed])
-  const stripeSpace = items.stripes.length ? items.stripes.length * 5 + 4 : 0
-  const usable = width - LEFT - RIGHT - stripeSpace
+  const narrow = phone && width < 80
+  const left = hours?.length === 24 ? 34 : narrow ? 1 : LEFT
+  const spacing = narrow ? 3 : 5
+  const stripeSpace = Math.min(
+    width / 3,
+    items.stripes.length * spacing + (items.stripes.length && !narrow ? 4 : 0),
+  )
+  const usable = width - left - (narrow ? 1 : RIGHT) - stripeSpace
   const y = (date: Date) => Math.min(24, Math.max(0, hourOf(date, day))) * hourPx
 
   return (
@@ -36,7 +46,7 @@ export function DayColumn(
       role="group"
       aria-label={formatDay(day, "long")}
       onPointerDown={onEmptyPointerDown}
-      className="relative flex-none snap-start border-l border-stone-100 select-none"
+      className="relative flex-none [scroll-snap-align:none_start] border-l border-stone-100 select-none"
       style={{
         width,
         height: 24 * hourPx,
@@ -46,6 +56,7 @@ export function DayColumn(
         ].join(","),
       }}
     >
+      {hours?.length === 24 && <WeatherSpine hours={hours} />}
       {items.stripes.map((stripe, i) =>
         stripe.intervals.map(interval => (
           <div
@@ -53,7 +64,10 @@ export function DayColumn(
             title={`${stripe.name} busy ${formatTimeRange(interval.start, interval.end)}`}
             className="absolute w-[3px] rounded-sm"
             style={{
-              right: 3 + (items.stripes.length - 1 - i) * 5,
+              right:
+                (narrow ? 0 : 3) +
+                (items.stripes.length - 1 - i) *
+                  Math.min(spacing, stripeSpace / items.stripes.length),
               top: y(interval.start) + 1,
               height: Math.max(2, y(interval.end) - y(interval.start) - 2),
               background: stripe.color,
@@ -69,6 +83,7 @@ export function DayColumn(
           <EventBlock
             key={item.key}
             event={item}
+            phone={phone}
             past={item.end <= now}
             selected={item.key === selectedKey}
             dragging={item.key === preview?.key}
@@ -78,8 +93,8 @@ export function DayColumn(
             style={{
               top: top + 1,
               height: Math.max(18, y(item.end) - top - 2),
-              left: LEFT + column * columnWidth,
-              width: columnWidth - 2,
+              left: left + column * columnWidth,
+              width: Math.max(1, columnWidth - 2),
             }}
           />
         )
@@ -92,7 +107,7 @@ export function DayColumn(
           style={{
             top: y(preview.start) + 1,
             height: Math.max(18, y(preview.end) - y(preview.start) - 2),
-            left: LEFT,
+            left,
             width: usable - 1,
             ...(preview.color && eventColors(preview.color)),
           }}
@@ -121,6 +136,7 @@ export function DayColumn(
 /** A timed event in its calendar's color, or a hatched busy block. */
 function EventBlock({
   event,
+  phone,
   past,
   selected,
   dragging,
@@ -130,6 +146,7 @@ function EventBlock({
   onPointerDown,
 }: {
   event: ShownEvent
+  phone: boolean
   /** Whether the event has ended. */
   past: boolean
   selected: boolean
@@ -140,6 +157,8 @@ function EventBlock({
   onPointerDown: (event: PointerEvent, mode: "move" | "resize") => void
 }) {
   const short = (style.height as number) < 35
+  const narrow = phone && (style.width as number) < 80
+  const full = phone && (style.width as number) > 200
   const time = formatTimeRange(event.start, event.end)
   const label = event.busy ? `${event.title} busy, ${time}` : `${event.title}, ${time}`
   const interactive = !event.busy
@@ -150,7 +169,10 @@ function EventBlock({
       aria-label={label}
       aria-pressed={interactive ? selected : undefined}
       title={`${label} · ${event.source}`}
-      onPointerDown={interactive ? e => onPointerDown(e, "move") : e => e.stopPropagation()}
+      onPointerDown={
+        interactive && !phone ? e => onPointerDown(e, "move") : e => e.stopPropagation()
+      }
+      onClick={interactive && phone ? onSelect : undefined}
       onDoubleClick={interactive ? onDoubleClick : undefined}
       onKeyDown={e => {
         if (interactive && (e.key === "Enter" || e.key === " ")) {
@@ -166,16 +188,36 @@ function EventBlock({
         selected && "border-stone-500 ring-1 ring-stone-500",
         dragging && "opacity-40",
         short ? "flex items-center gap-[5px] px-1.5" : "px-[7px] py-1",
+        narrow && "rounded-[3px] px-px py-0.5",
       )}
       style={event.busy ? style : { ...style, ...eventColors(event.color, past) }}
     >
-      {short ? (
+      {narrow ? (
+        <span
+          className="block overflow-hidden text-[10px] leading-3 font-semibold wrap-anywhere"
+          style={{
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: Math.max(1, Math.floor(((style.height as number) - 6) / 12)),
+          }}
+        >
+          {event.title}
+        </span>
+      ) : short ? (
         <>
           {event.busy && <Dot color={event.color} />}
-          <span className={cn("truncate text-[10.5px] font-semibold", event.busy && "font-medium")}>
+          <span
+            className={cn(
+              "truncate text-[10.5px] font-semibold",
+              phone && "text-xs",
+              event.busy && "font-medium",
+            )}
+          >
             {event.title}
           </span>
-          <span className="flex-none text-[10px]">{formatTime(event.start)}</span>
+          {(!phone || full) && (
+            <span className="flex-none text-[10px]">{formatTime(event.start)}</span>
+          )}
         </>
       ) : (
         <>
@@ -184,19 +226,24 @@ function EventBlock({
             <span
               className={cn(
                 "truncate text-[11.5px] leading-[14px] font-semibold",
+                full && "text-sm",
+                phone &&
+                  !full &&
+                  (style.height as number) >= 52 &&
+                  "line-clamp-2 whitespace-normal",
                 event.busy && "font-medium",
               )}
             >
               {event.busy ? `${event.title} · busy` : event.title}
             </span>
           </div>
-          <div className="mt-px truncate text-[10.5px] leading-[14px]">
+          <div className={cn("mt-px truncate text-[10.5px] leading-[14px]", full && "text-xs")}>
             {time}
-            {event.event?.location && ` · ${event.event.location}`}
+            {(!phone || full) && event.event?.location && ` · ${event.event.location}`}
           </div>
         </>
       )}
-      {interactive && (
+      {interactive && !phone && (
         <div
           aria-hidden
           onPointerDown={e => onPointerDown(e, "resize")}
@@ -235,6 +282,10 @@ const RIGHT = 6
 type Sun = { sunrise: number; sunset: number }
 
 type Props = {
+  /** Show the narrow touch layout. */
+  phone: boolean
+  /** Align the forecast with the hours in phone Day. */
+  hours?: HourWeather[]
   /** The day. */
   day: DayKey
   /** What it shows. */
