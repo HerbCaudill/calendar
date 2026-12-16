@@ -16,7 +16,7 @@ Snoozed tasks show only on fixtures for now. Herb turned them off with Google ra
 
 Keep the Google Calendar, weather and tasks data layer separate from the UI, so a later mobile app can reuse it. Use IBM Plex fonts, Tabler icons and the tasks app's monochrome stone palette. Follow the shared `code-style`, `app-design` and `mobile-pwa` skills.
 
-`mockups/build.ts` generates `mockups/ui-directions.html` (`node mockups/build.ts`). `mockups/build-mobile.ts` generates `mockups/mobile-directions.html`, four proposed phone layouts that Herb hasn't chosen between yet. `mockups/build-v1.ts` and `ui-directions-v1.html` are the first round, kept for history.
+`mockups/build.ts` generates `mockups/ui-directions.html` (`node mockups/build.ts`). Run `node mockups/build-mobile.ts` to generate the interactive [phone prototype](mockups/mobile.html) from `mockups/mobile.template.html` and the original four layouts in `mockups/mobile-directions.html`. The phone sidebar switches between Agenda, Day, 3 days, Week and Month above the calendar controls. Leave the mini calendar out of the phone sidebar. `mockups/build-v1.ts` and `ui-directions-v1.html` are the first round, kept for history.
 
 On the mini, Corepack's check for the newest pnpm can take over a minute per call. Set `COREPACK_DEFAULT_TO_LATEST=0` if pnpm commands are slow to start.
 

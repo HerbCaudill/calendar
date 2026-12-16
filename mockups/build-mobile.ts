@@ -1,5 +1,5 @@
-// Builds mobile-directions.html: four ways to adapt the calendar to a phone, each shown as three
-// screens. Same fictional week as the desktop mockups and fixtures: today is Wednesday 2 December
+// Builds mobile.html and the original four directions in mobile-directions.html.
+// Same fictional week as the desktop mockups and fixtures: today is Wednesday 2 December
 // 2026 at 10:40 in Barcelona. Weeks start on Sunday and events are filled blocks, as in the app.
 // Run with: node build-mobile.ts (add --pages to also write one page per direction).
 import { readFileSync, writeFileSync } from "node:fs"
@@ -1348,6 +1348,38 @@ function dQuick() {
   // The month stays visible above, with the new event's day marked
   return phone(dBase() + dim(0.28) + qs + abs(0, ky, W, KB, "", kb), { darkHome: false })
 }
+
+/** Give the interactive mockup the same dates, weather and artwork as the original gallery. */
+function buildPhone() {
+  const days = Array.from({ length: 35 }, (_, d) => ({
+    ...dayOf(d),
+    events: eventsOn(d),
+    tasks: TASKS[d]?.map(task => task.title) ?? [],
+    holiday: HOLIDAYS[d],
+    team: TEAM[d] ?? [],
+    weather: WX[d] && {
+      ...WX[d],
+      icon: wxIcon(daySummary(d), 16),
+      colors: Array.from({ length: 24 }, (_, h) => tempColor(tempAt(d, h))),
+    },
+  }))
+  const data = {
+    days,
+    icons: P,
+    colors: CAL,
+    today: TODAY,
+    now: NOW,
+    months: MONTHS,
+    weekdays: DOW_LONG,
+  }
+  const template = readFileSync(join(here, "mobile.template.html"), "utf8")
+  writeFileSync(
+    join(here, "mobile.html"),
+    template.replace("{{DATA}}", () => JSON.stringify(data)),
+  )
+}
+
+buildPhone()
 
 // ---------- Assemble ----------
 

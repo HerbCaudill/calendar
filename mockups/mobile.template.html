@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <title>Calendar · Mobile prototype</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        touch-action: pan-x pan-y;
+      }
+      #phone {
+        --ink: #1c1917;
+        --muted: #78716c;
+        --line: #e7e5e4;
+        --soft: #f5f5f4;
+        --red: #dc3939;
+        --top: 54px;
+        --bottom: 34px;
+        position: relative;
+        isolation: isolate;
+        width: min(390px, 100%);
+        height: 844px;
+        margin: auto;
+        overflow: hidden;
+        color: var(--ink);
+        background: white;
+        border-radius: 48px;
+        box-shadow:
+          0 0 0 1px #a8a29e66,
+          0 6px 18px #1c191714;
+        font:
+          400 16px/1.3 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+        color-scheme: light;
+      }
+      #phone * {
+        font-family: inherit;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        border: none;
+        background: none;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        touch-action: manipulation;
+      }
+      button:hover {
+        background-color: #78716c0e;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #2563eb;
+        outline-offset: -2px;
+      }
+      svg {
+        display: block;
+        flex: none;
+      }
+      b,
+      strong {
+        font-weight: 600;
+      }
+      #status {
+        position: absolute;
+        inset: 0 0 auto;
+        height: var(--top);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8%;
+        z-index: 5;
+        pointer-events: none;
+      }
+      #status:before {
+        content: "";
+        position: absolute;
+        left: 34%;
+        width: 32%;
+        height: 34px;
+        border-radius: 20px;
+        background: black;
+      }
+      #phone:after {
+        content: "";
+        position: absolute;
+        left: 33%;
+        width: 34%;
+        bottom: 8px;
+        height: 5px;
+        border-radius: 5px;
+        background: var(--ink);
+        z-index: 5;
+        pointer-events: none;
+      }
+      #app {
+        position: absolute;
+        inset: var(--top) 0 0;
+        display: flex;
+        flex-direction: column;
+      }
+      header,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 54px;
+        padding: 0 8px;
+        background: white;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      header strong,
+      .brand strong {
+        font-size: 18px;
+        margin-right: auto;
+      }
+      .icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+      }
+      .today span {
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 32px;
+        padding: 0 11px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+      }
+      .today {
+        height: 44px;
+      }
+      #calendar {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-height: 0;
+      }
+      .scroll {
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        min-height: 0;
+        flex: 1;
+        padding-bottom: var(--bottom);
+      }
+      .scroll::-webkit-scrollbar {
+        display: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .overlay {
+        outline: none;
+        position: absolute;
+        inset: 0;
+        background: #1c191759;
+        z-index: 3;
+        display: flex;
+      }
+      aside {
+        background: white;
+        width: min(310px, 84%);
+        padding: var(--top) 0 var(--bottom);
+        box-shadow: 5px 0 22px #1c19171c;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+      }
+      .brand {
+        padding: 0 12px 0 19px;
+        gap: 12px;
+        margin: 0 0 6px;
+      }
+      .logo {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        color: white;
+        background: var(--ink);
+      }
+      nav {
+        padding-right: 14px;
+      }
+      nav button,
+      .row {
+        width: 100%;
+        height: 44px;
+        justify-content: flex-start;
+        gap: 20px;
+        padding: 0 22px;
+      }
+      nav button {
+        border-radius: 0 24px 24px 0;
+        font-weight: 500;
+        color: #44403c;
+      }
+      nav button[aria-current] {
+        background: #eeedeb;
+        color: var(--ink);
+        font-weight: 600;
+      }
+      nav button svg + svg {
+        margin-left: auto;
+      }
+      section {
+        margin: 8px 18px 0;
+        border-top: 1px solid var(--line);
+        padding-top: 7px;
+      }
+      h2 {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 0 0 3px 4px;
+        line-height: 22px;
+      }
+      .row {
+        height: 44px;
+        gap: 20px;
+        font-size: 15px;
+        padding: 0 5px;
+        border-radius: 8px;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+      }
+      .box {
+        width: 19px;
+        height: 19px;
+        border-radius: 5px;
+        border: 2px solid var(--c);
+        color: white;
+        display: grid;
+        place-content: center;
+      }
+      [aria-pressed="true"] .box {
+        background: var(--c);
+      }
+      [aria-pressed="false"] .box svg {
+        visibility: hidden;
+      }
+      .group {
+        gap: 10px;
+      }
+      .group i {
+        width: 11px;
+        height: 11px;
+        margin: 0 14px 0 4px;
+        border-radius: 3px;
+        background: var(--c);
+      }
+      .group select {
+        appearance: none;
+        margin-left: auto;
+        border: 0;
+        border-radius: 8px;
+        background: var(--soft)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%2357534e' stroke-width='1.5'/%3E%3C/svg%3E")
+          right 5px center / 16px no-repeat;
+        font-size: 16px;
+        min-height: 34px;
+        padding: 0 21px 0 7px;
+        width: 100px;
+      }
+      .switch {
+        margin-left: auto;
+        background: #d6d3d1;
+        width: 42px;
+        height: 25px;
+        border-radius: 15px;
+        padding: 3px;
+      }
+      .switch:after {
+        content: "";
+        display: block;
+        width: 19px;
+        height: 19px;
+        background: white;
+        border-radius: 50%;
+      }
+      [aria-pressed="true"] .switch {
+        background: var(--ink);
+      }
+      [aria-pressed="true"] .switch:after {
+        margin-left: auto;
+      }
+      #detail {
+        align-items: flex-end;
+      }
+      article {
+        width: 100%;
+        background: white;
+        border-radius: 20px 20px 0 0;
+        padding: 10px 20px calc(22px + var(--bottom));
+        box-shadow: 0 -4px 24px #1c19171f;
+      }
+      article div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      article button {
+        margin-left: auto;
+      }
+      article h3 {
+        margin: 6px 0;
+        font-size: 23px;
+      }
+      article p {
+        margin: 6px 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(var(--count, 7), minmax(0, 1fr));
+      }
+      .dates {
+        padding: 6px 0 7px;
+        border-bottom: 1px solid var(--line);
+      }
+      .dates button {
+        flex-direction: column;
+        gap: 3px;
+        font-size: 12px;
+        color: #57534e;
+      }
+      .dates b,
+      .month b {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        font-size: 16px;
+        color: var(--ink);
+      }
+      [data-date][aria-pressed="true"] b {
+        color: white;
+        background: var(--ink);
+      }
+      .dates small,
+      .forecast {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .dates .strip {
+        width: 100%;
+      }
+      .strip {
+        height: 14px;
+        position: relative;
+        display: grid;
+        gap: 2px;
+      }
+      .strip i,
+      .spine i {
+        display: flex;
+        overflow: hidden;
+      }
+      .strip i span,
+      .spine i span {
+        flex: 1;
+      }
+      .strip em {
+        position: absolute;
+        top: -2px;
+        bottom: -2px;
+        width: 2px;
+        background: var(--red);
+      }
+      .spine {
+        position: absolute;
+        left: 4px;
+        top: 0;
+        bottom: 0;
+        display: flex;
+        gap: 2px;
+      }
+      .spine i {
+        width: 6px;
+        flex-direction: column;
+      }
+      .spine div {
+        width: 18px;
+      }
+      .spine small {
+        position: absolute;
+        left: 7px;
+        line-height: 17px;
+        width: 20px;
+        text-align: center;
+        background: #fffd;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .tasks {
+        padding: 6px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .task {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #57534e;
+        min-width: 0;
+        font-size: 14px;
+        line-height: 30px;
+      }
+      .task svg {
+        color: #a8a29e;
+      }
+      .clip {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .multi {
+        padding: 5px 0 5px 44px;
+      }
+      .multi .task {
+        font-size: 11px;
+        gap: 3px;
+        line-height: 20px;
+        padding: 0 3px;
+      }
+      .multi .task svg {
+        width: 12px;
+      }
+      .times {
+        --hour: 50px;
+        position: relative;
+        margin-left: 44px;
+        height: calc(24 * var(--hour));
+        font-variant-numeric: tabular-nums;
+        background:
+          repeating-linear-gradient(#e7e5e4 0 1px, transparent 1px var(--hour)),
+          linear-gradient(#f5f5f4 32%, white 35% 71%, #f5f5f4 75%);
+      }
+      .hour {
+        position: absolute;
+        left: -44px;
+        width: 39px;
+        text-align: right;
+        font-size: 11px;
+        color: var(--muted);
+        transform: translateY(-50%);
+      }
+      .col {
+        position: relative;
+        border-left: 1px solid #a8a29e33;
+      }
+      .event {
+        position: absolute;
+        left: 3px;
+        right: 8px;
+        min-height: 20px;
+        align-items: stretch;
+        justify-content: center;
+        text-align: left;
+        flex-direction: column;
+        background: var(--c);
+        border-radius: 5px;
+        padding: 0 6px;
+        font-size: 12px;
+        font-weight: 600;
+        gap: 1px;
+        color: white;
+        overflow: hidden;
+      }
+      .event:hover {
+        background: var(--c);
+        filter: brightness(0.93);
+      }
+      .event small {
+        font-size: 11px;
+        font-weight: 400;
+      }
+      .event.past,
+      .mark.past {
+        background: color-mix(in srgb, var(--c) 32%, white);
+        color: var(--ink);
+      }
+      .day .event {
+        font-size: 14px;
+        left: var(--indent, 5px);
+        padding: 0 9px;
+      }
+      .day .event small {
+        font-size: 12px;
+      }
+      .week .event {
+        font-size: 10px;
+        padding: 0 2px;
+        left: 1px;
+        right: 5px;
+        border-radius: 3px;
+      }
+      .week .event span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: var(--lines);
+        white-space: normal;
+        line-height: 12px;
+        text-overflow: ellipsis;
+      }
+      .week .event {
+        justify-content: flex-start;
+        padding-top: 3px;
+      }
+      .count {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .busy {
+        position: absolute;
+        right: var(--offset);
+        background: var(--c);
+        width: 3px;
+        border-radius: 2px;
+      }
+      .now {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: var(--red);
+        pointer-events: none;
+      }
+      .now:before {
+        content: "";
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        border-radius: 100%;
+        background: var(--red);
+        top: -3px;
+        left: -4px;
+      }
+      .month {
+        padding: 7px 0;
+        color: var(--muted);
+        text-align: center;
+        font-size: 12px;
+        flex: none;
+      }
+      .month button {
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: stretch;
+        gap: 0;
+        height: 66px;
+        overflow: hidden;
+        border-top: 1px solid var(--line);
+        border-right: 1px solid var(--soft);
+        padding: 3px;
+        text-align: left;
+      }
+      .month button[aria-pressed="true"] {
+        background: var(--soft);
+      }
+      .month b {
+        width: 23px;
+        height: 23px;
+        font-size: 13px;
+        margin: 0 auto 3px;
+      }
+      .month .outside b {
+        color: #a8a29e;
+      }
+      .mark {
+        display: block;
+        font-size: 10px;
+        line-height: 15px;
+        background: var(--c);
+        color: white;
+        padding: 0 2px;
+        border-radius: 3px;
+        margin: 2px 0;
+      }
+      .dot {
+        display: block;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--c);
+        margin: 2px auto;
+      }
+      .sheet {
+        box-shadow: 0 -3px 16px #1c191711;
+        border-top: 1px solid var(--line);
+        border-radius: 18px 18px 0 0;
+      }
+      .handle {
+        margin: 8px auto 0;
+        width: 36px;
+        height: 5px;
+        border-radius: 5px;
+        background: #d6d3d1;
+      }
+      .agenda {
+        padding: 0 16px 16px;
+      }
+      .agenda h3 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
+        padding-top: 14px;
+      }
+      .agenda h3 button {
+        font-size: 17px;
+        font-weight: 600;
+        min-height: 44px;
+        text-align: left;
+      }
+      .agenda .strip {
+        margin: 0 0 10px;
+      }
+      .entry {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 50px;
+        width: 100%;
+        justify-content: flex-start;
+        text-align: left;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .entry time {
+        width: 41px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .entry small,
+      .empty {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+      .entry i {
+        width: 4px;
+        border-radius: 3px;
+        background: var(--c);
+        height: 34px;
+        flex: none;
+      }
+      .free {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .free span {
+        flex: 1;
+        height: 5px;
+        position: relative;
+        background: var(--soft);
+        border-radius: 3px;
+      }
+      .free i {
+        position: absolute;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--c);
+      }
+      @media (max-width: 359px) {
+        aside {
+          width: min(292px, 90%);
+        }
+        section {
+          margin-inline: 12px;
+        }
+        .row {
+          font-size: 14px;
+        }
+        .group select {
+          max-width: 100px;
+        }
+        .group {
+          gap: 5px;
+        }
+        header {
+          gap: 2px;
+          padding: 0 4px;
+        }
+        header strong {
+          font-size: 16px;
+          white-space: nowrap;
+        }
+        header strong span {
+          display: none;
+        }
+        .agenda h3 button {
+          font-size: 15px;
+        }
+      }
+      @media (pointer: coarse) {
+        #phone {
+          --top: 0px;
+          --bottom: 12px;
+          border-radius: 0;
+          max-height: var(--available, 844px);
+          width: 100%;
+        }
+        #status,
+        #phone:after {
+          display: none;
+        }
+      }
+      nav button:not([aria-current]) svg + svg {
+        display: none;
+      }
+      button:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="phone">
+      <div id="status" aria-hidden="true">
+        <b>10:40</b>
+        <svg width="70" height="14" viewBox="0 0 70 14" fill="currentColor">
+          <path d="M0 13v-4h3v4zm5 0V6h3v7zm5 0V4h3v9zm5 0V1h3v12z" />
+          <path
+            d="M24 5q8-7 16 0M27 8q5-4 10 0M30 11q2-2 4 0"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+          />
+          <rect x="45" y="1" width="22" height="12" rx="3" stroke="#999" fill="none" />
+          <rect x="47" y="3" width="16" height="8" rx="1" />
+          <rect x="68" y="5" width="2" height="4" rx="1" />
+        </svg>
+      </div>
+      <div id="app">
+        <header>
+          <button id="menu" class="icon" aria-label="Open sidebar" aria-controls="sidebar"></button>
+          <strong id="heading"></strong>
+          <button class="today"><span>Today</span></button>
+          <button class="icon" id="prev" aria-label="Previous"></button>
+          <button class="icon" id="next" aria-label="Next"></button>
+        </header>
+        <div id="calendar" role="region"></div>
+      </div>
+      <div
+        class="overlay"
+        id="sidebar"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Calendar sidebar"
+        hidden
+      >
+        <aside>
+          <div class="brand">
+            <span class="logo"></span><strong>Calendar</strong
+            ><button class="icon" aria-label="Close sidebar" data-close></button>
+          </div>
+          <nav aria-label="Views"></nav>
+          <section id="calendars"><h2>Calendars</h2></section>
+          <section id="groups"><h2>Groups</h2></section>
+          <section id="layers"><h2>Layers</h2></section>
+        </aside>
+      </div>
+      <div
+        class="overlay"
+        id="detail"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Event details"
+        hidden
+      >
+        <article></article>
+      </div>
+    </div>
+    <script id="data" type="application/json">
+      {{DATA}}
+    </script>
+    <script>
+      const { days, icons, colors, today, now, months, weekdays } = JSON.parse(
+        document.getElementById("data").textContent,
+      )
+      const views = { Agenda: "list", Day: "day", "3 days": "columns", Week: "week", Month: "grid" }
+      icons.week =
+        '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 4v16M10 4v16M14 4v16M18 4v16"/>'
+      icons.grid =
+        '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M3 12h18"/>'
+      const names = {
+        herb: "Herb",
+        personal: "Personal",
+        holiday: "Holidays in Spain",
+        us: "Holidays in US",
+        team: "DevResults team",
+        family: "Family",
+      }
+      const groups = { team: "Busy only", family: "Hidden" }
+      const visible = {
+        herb: true,
+        personal: true,
+        holiday: true,
+        us: false,
+        tasks: true,
+        weather: true,
+      }
+      let view = "3 days"
+      let selected = today
+      let previousFocus
+      const phone = document.querySelector("#phone")
+      const calendar = phone.querySelector("#calendar")
+      const drawer = phone.querySelector("#sidebar")
+      const detail = phone.querySelector("#detail")
+      const app = phone.querySelector("#app")
+      const menu = phone.querySelector("#menu")
+
+      /** Render a Tabler outline from the shared gallery. */
+      function icon(name, size = 22) {
+        return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`
+      }
+
+      /** Use the same calendar visibility and group modes in every view. */
+      function sidebar() {
+        drawer.querySelector(".logo").innerHTML = icon("calendar", 20)
+        drawer.querySelector("[data-close]").innerHTML = icon("x", 20)
+        drawer.querySelector("nav").innerHTML = Object.entries(views)
+          .map(
+            ([name, symbol]) =>
+              `<button data-view="${name}">${icon(symbol)}${name}${icon("check", 18)}</button>`,
+          )
+          .join("")
+        for (const id of ["herb", "personal", "holiday", "us"]) {
+          drawer
+            .querySelector("#calendars")
+            .insertAdjacentHTML(
+              "beforeend",
+              `<button class="row" data-layer="${id}" aria-pressed="${visible[id]}"><span class="box" style="--c:${colors[id]}">${icon("check", 16)}</span>${names[id]}</button>`,
+            )
+        }
+        for (const id of Object.keys(groups)) {
+          drawer
+            .querySelector("#groups")
+            .insertAdjacentHTML(
+              "beforeend",
+              `<label class="row group"><i style="--c:${colors[id]}"></i>${names[id]}<select data-group="${id}">${["Hidden", "Busy only", "Events"].map(mode => `<option ${mode === groups[id] ? "selected" : ""}>${mode}</option>`).join("")}</select></label>`,
+            )
+        }
+        for (const [id, title, symbol] of [
+          ["tasks", "Snoozed tasks", "circle"],
+          ["weather", "Weather", "cloud"],
+        ]) {
+          drawer
+            .querySelector("#layers")
+            .insertAdjacentHTML(
+              "beforeend",
+              `<button class="row" data-layer="${id}" aria-pressed="true">${icon(symbol, 19)}${title}<span class="switch"></span></button>`,
+            )
+        }
+      }
+
+      /** Full date shared by the heading, picker and event sheet. */
+      function dateLabel(d) {
+        const { dow, n, m } = days[d]
+        return `${weekdays[dow]} ${n} ${months[m]}`
+      }
+
+      /** Render a fractional hour in local time. */
+      function time(h) {
+        return Math.floor(h) + ":" + String(Math.round((h % 1) * 60)).padStart(2, "0")
+      }
+
+      /** Return busy periods for the two example groups. */
+      function spans(d, id) {
+        if (id === "team") return days[d].team
+        const { dow } = days[d]
+        return dow === 0 ? [] : dow === 6 ? [[11, 13]] : [[8.5, 15]]
+      }
+
+      /** Merge enabled calendar events, holidays and group availability. */
+      function events(d) {
+        const result = days[d].events.filter(e => visible[e.cal])
+        if (visible.holiday && days[d].holiday)
+          result.push({ cal: "holiday", title: days[d].holiday })
+        if (visible.us && d === 26) result.push({ cal: "us", title: "Christmas Day" })
+        for (const id of Object.keys(groups)) {
+          if (groups[id] === "Events")
+            for (const [s, e] of spans(d, id))
+              result.push({ cal: id, title: names[id] + " · Busy", s, e })
+        }
+        return result.sort((a, b) => (a.s ?? -1) - (b.s ?? -1))
+      }
+
+      /** Condition and temperature bands share the same 24-hour scale. */
+      function weather(d, vertical = false) {
+        const w = days[d].weather
+        if (!visible.weather || !w) return ""
+        const fills = {
+          R: "repeating-linear-gradient(45deg,#2f7de1 0 3px,#8dbcf2 3px 5px)",
+          C: "#bdb7b1",
+          P: "repeating-linear-gradient(90deg,#f5b80f 0 3px,#c4bfb9 3px 6px)",
+          S: "#f5b80f",
+        }
+        const hours = Array.from(
+          w.cond,
+          (c, h) =>
+            `<span style="background:${c === "S" && (h < 8 || h >= 18) ? "#292524" : fills[c]}"></span>`,
+        ).join("")
+        const marks = vertical
+          ? `<small style="top:${(w.loH / 24) * 100}%">${w.lo}°</small><small style="top:${(w.hiH / 24) * 100}%">${w.hi}°</small>`
+          : d === today
+            ? `<em style="left:${(now / 24) * 100}%"></em>`
+            : ""
+        return `<div class="${vertical ? "spine" : "strip"}"><i>${hours}</i><div style="background:linear-gradient(${vertical ? "180" : "90"}deg,${w.colors.join(",")})"></div>${marks}</div>`
+      }
+
+      /** Show tasks and all-day events above the times. */
+      function allDay(d) {
+        const tasks =
+          view === "Week" && visible.tasks && days[d].tasks.length
+            ? `<span class="count">${icon("circle", 12)}${days[d].tasks.length}</span>`
+            : visible.tasks
+              ? days[d].tasks
+                  .map(
+                    t =>
+                      `<div class="task">${icon("circle", 16)}<span class="clip">${t}</span></div>`,
+                  )
+                  .join("")
+              : ""
+        return (
+          tasks +
+          events(d)
+            .filter(e => e.s == null)
+            .map(e => `<span class="mark clip" style="--c:${colors[e.cal]}">${e.title}</span>`)
+            .join("")
+        )
+      }
+
+      /** A date opens its day, except in Month where it changes the sheet. */
+      function dateButton(d, inside, extra = "") {
+        return `<button data-date="${d}" class="${extra}" aria-label="${dateLabel(d)}" aria-pressed="${d === selected}">${inside}</button>`
+      }
+
+      /** Render an hour-aligned column, reserving room for overlapping group events. */
+      function column(d, day, week) {
+        const spine = day ? weather(d, true) : ""
+        const list = events(d)
+        const blocks = list
+          .map((event, index) => {
+            const { s, e, cal, title, where, zoom } = event
+            if (s == null) return ""
+            const past = d < today || (d === today && e <= now)
+            const overlaps = list.filter(other => other.s < e && other.e > s)
+            const lane = overlaps.indexOf(event)
+            const position =
+              overlaps.length > 1
+                ? `left:calc(var(--indent,3px) + (100% - var(--indent,3px) - 6px)*${lane / overlaps.length});right:calc(6px + (100% - var(--indent,3px) - 6px)*${1 - (lane + 1) / overlaps.length})`
+                : ""
+            const note = day && (where || zoom) ? ` · ${where || "Zoom"}` : ""
+            const lines = Math.max(1, Math.floor(((e - s) * 50 - 5) / 12))
+            return `<button class="event ${past ? "past" : ""}" data-event="${d},${index}" aria-label="${title}, ${time(s)}–${time(e)}" style="--lines:${lines};--c:${colors[cal]};top:calc(${s} * var(--hour) + 1px);height:calc(${e - s} * var(--hour) - 2px);${position}"><span class="clip">${title}</span>${week || e - s < 0.75 ? "" : `<small class="clip">${time(s)}–${time(e)}${note}</small>`}</button>`
+          })
+          .join("")
+        const busy = Object.keys(groups)
+          .filter(id => groups[id] === "Busy only")
+          .map((id, i) =>
+            spans(d, id)
+              .map(
+                ([s, e]) =>
+                  `<i class="busy" style="--offset:${1 + i * 4}px;--c:${colors[id]};top:${(s / 24) * 100}%;height:${((e - s) / 24) * 100}%"></i>`,
+              )
+              .join(""),
+          )
+          .join("")
+        return `<div class="col" style="--indent:${spine ? "35" : "3"}px">${spine}${busy}${blocks}${d === today ? `<i class="now" style="top:${(now / 24) * 100}%"></i>` : ""}</div>`
+      }
+
+      /** Draw the Day, 3 days and Sunday-start Week grids. */
+      function timeline() {
+        const day = view === "Day",
+          week = view === "Week"
+        const start =
+          day || week ? selected - days[selected].dow : Math.min(selected, days.length - 3)
+        const dates = Array.from({ length: day || week ? 7 : 3 }, (_, i) => start + i)
+        const columns = day ? [selected] : dates
+        const header = dates
+          .map(d => {
+            const { dow, n, weather: w } = days[d]
+            const summary = w && visible.weather ? `<small>${w.icon}${w.hi}°</small>` : ""
+            return dateButton(
+              d,
+              `${weekdays[dow].slice(0, day || week ? 1 : 3)}<b>${n}</b>${day || week ? summary : weather(d)}`,
+            )
+          })
+          .join("")
+        const tasks = columns.map(allDay)
+        const hours = Array.from(
+          { length: 23 },
+          (_, i) => `<span class="hour" style="top:${((i + 1) / 24) * 100}%">${i + 1}:00</span>`,
+        ).join("")
+        return `<div class="grid dates" style="--count:${dates.length};padding-left:${day ? 0 : 44}px">${header}</div>
+ ${tasks.some(Boolean) ? `<div class="grid tasks ${day ? "" : "multi"}" style="--count:${columns.length}">${tasks.map(t => `<div style="min-width:0">${t}</div>`).join("")}</div>` : ""}
+ <div class="scroll"><div class="grid times ${day ? "day" : week ? "week" : ""}" style="--count:${columns.length}">${hours}${columns.map(d => column(d, day, week)).join("")}</div></div>`
+      }
+
+      /** Use the same day list for the month sheet and scrolling agenda. */
+      function agenda(d) {
+        const w = days[d].weather
+        const label =
+          w && visible.weather
+            ? `<span class="forecast">${w.icon}<b>${w.hi}°</b> ${w.lo}°</span>`
+            : ""
+        const entries = events(d)
+          .map(({ s, e, title, cal, where, zoom }, index) =>
+            s == null
+              ? ""
+              : `<button class="entry" data-event="${d},${index}"><time>${time(s)}<small>${time(e)}</small></time><i style="--c:${colors[cal]}"></i><span>${title}<small>${where || (zoom ? "Zoom" : "")}</small></span></button>`,
+          )
+          .join("")
+        const busy = Object.keys(groups)
+          .filter(id => groups[id] === "Busy only" && spans(d, id).length)
+          .map(
+            id =>
+              `<div class="free">${names[id]}<span>${spans(d, id)
+                .map(
+                  ([s, e]) =>
+                    `<i style="--c:${colors[id]};left:${(s / 24) * 100}%;width:${((e - s) / 24) * 100}%"></i>`,
+                )
+                .join("")}</span>Busy</div>`,
+          )
+          .join("")
+        return `<div class="agenda" data-day="${d}"><h3>${dateButton(d, dateLabel(d))}${label}</h3>${weather(d)}${allDay(d)}${entries || (!allDay(d) ? '<p class="empty">No events</p>' : "")}${busy}</div>`
+      }
+
+      /** Keep all five weeks visible above the selected day's sheet. */
+      function month() {
+        const labels = weekdays.map(name => `<span>${name[0]}</span>`).join("")
+        const cells = days
+          .map(({ n, m }, d) => {
+            const marks = events(d).map(({ title, cal }) =>
+              title === "Standup"
+                ? `<i class="dot" style="--c:${colors[cal]}"></i>`
+                : `<span class="mark clip ${d < today ? "past" : ""}" style="--c:${colors[cal]}">${title}</span>`,
+            )
+            return dateButton(
+              d,
+              `<b>${n}</b>${marks.slice(0, 2).join("")}`,
+              m === 11 ? "" : "outside",
+            )
+          })
+          .join("")
+        return `<div class="grid month">${labels}${cells}</div><div class="sheet"><div class="handle"></div>${agenda(selected)}</div>`
+      }
+
+      /** Switch views around the date the user is looking at. */
+      function render() {
+        for (const button of drawer.querySelectorAll("[data-view]")) {
+          if (button.dataset.view === view) button.setAttribute("aria-current", "page")
+          else button.removeAttribute("aria-current")
+        }
+        const step = view === "Week" ? 7 : view === "3 days" ? 3 : 1
+        const first = view === "Week" ? selected - days[selected].dow : selected
+        const last = first + step - 1
+        for (const [id, delta] of [
+          ["prev", -step],
+          ["next", step],
+        ]) {
+          const button = phone.querySelector("#" + id)
+          button.hidden = view === "Month"
+          button.disabled = delta < 0 ? first === 0 : last >= days.length - 1
+          button.onclick = () => {
+            selected = Math.min(days.length - 1, Math.max(0, selected + delta))
+            render()
+          }
+        }
+        phone.querySelector("#heading").innerHTML =
+          view === "Month"
+            ? "December 2026"
+            : months[days[selected].m] +
+              " <span>" +
+              (days[selected].m === 0 ? 2027 : 2026) +
+              "</span>"
+        calendar.setAttribute("aria-label", view + " · " + dateLabel(selected))
+        calendar.innerHTML =
+          view === "Month"
+            ? `<div class="scroll">${month()}</div>`
+            : view === "Agenda"
+              ? `<div class="scroll">${days.map((_, d) => agenda(d)).join("")}</div>`
+              : timeline()
+        const scroll = calendar.querySelector(".scroll")
+        if (view === "Agenda") {
+          const anchor = calendar.querySelector(`[data-day="${selected}"]`)
+          scroll.scrollTop = anchor.offsetTop - scroll.offsetTop
+        } else if (view !== "Month")
+          scroll.scrollTop = (8 * calendar.querySelector(".times").offsetHeight) / 24 - 14
+      }
+
+      /** Place focus inside the visible panel and keep the calendar out of the tab order. */
+      function openPanel(panel) {
+        previousFocus = document.activeElement
+        app.inert = true
+        panel.hidden = false
+        if (panel === drawer) drawer.querySelector("aside").scrollTop = 0
+        panel.tabIndex = -1
+        panel.focus({ preventScroll: true })
+      }
+
+      /** Return to the same calendar after dismissing an overlay. */
+      function closePanel() {
+        drawer.hidden = true
+        detail.hidden = true
+        app.inert = false
+        const target =
+          previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : menu
+        target.focus({ preventScroll: true })
+      }
+
+      /** Show complete titles when narrow columns only have room for a few letters. */
+      function eventSheet(key) {
+        const [d, index] = key.split(",").map(Number)
+        const { title, cal, s, e, where, zoom } = events(d)[index]
+        detail.querySelector("article").innerHTML =
+          `<div><span class="box" style="--c:${colors[cal]};background:var(--c)"></span>${names[cal]}<button class="icon" aria-label="Close event" data-close>${icon("x")}</button></div><h3>${title}</h3><p>${dateLabel(d)}</p><p>${time(s)}–${time(e)}</p><p>${where || (zoom ? "Zoom" : "")}</p>`
+        openPanel(detail)
+      }
+
+      sidebar()
+      menu.innerHTML = icon("menu")
+      menu.onclick = () => openPanel(drawer)
+      phone.querySelector("#prev").innerHTML = icon("left", 20)
+      phone.querySelector("#next").innerHTML = icon("right", 20)
+      phone.querySelector(".today").onclick = () => {
+        selected = today
+        render()
+      }
+      phone.addEventListener("click", event => {
+        const button = event.target.closest("button")
+        if (
+          event.target === drawer ||
+          event.target === detail ||
+          button?.hasAttribute("data-close")
+        )
+          return closePanel()
+        if (!button) return
+        const data = button.dataset
+        if (data.view) {
+          view = data.view
+          render()
+          closePanel()
+        } else if (data.layer) {
+          visible[data.layer] = !visible[data.layer]
+          button.setAttribute("aria-pressed", visible[data.layer])
+          render()
+        } else if (data.date) {
+          selected = Number(data.date)
+          if (view !== "Month" || button.closest(".agenda")) view = "Day"
+          render()
+        } else if (data.event) eventSheet(data.event)
+      })
+      drawer.addEventListener("change", event => {
+        groups[event.target.dataset.group] = event.target.value
+        render()
+      })
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && (!drawer.hidden || !detail.hidden)) closePanel()
+      })
+      /** Match the viewport on touch devices, including landscape. */
+      function resize() {
+        phone.style.setProperty("--available", window.innerHeight + "px")
+      }
+      window.addEventListener("resize", resize)
+      resize()
+      render()
+      openPanel(drawer)
+    </script>
+  </body>
+</html>
