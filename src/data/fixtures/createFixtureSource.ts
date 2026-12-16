@@ -11,6 +11,7 @@ import type {
   Interval,
   TaskSource,
 } from "../types"
+import { withReply } from "../withReply"
 import { fixtureData } from "./fixtureData"
 
 /** Create a calendar source that serves the mockups' fictional data for any range, and keeps edits in memory. */
@@ -134,7 +135,7 @@ export function createFixtureSource(): CalendarSource & TaskSource {
     },
 
     async respond(event, response) {
-      const attendees = event.attendees?.map(a => (a.self ? { ...a, response } : a))
+      const attendees = withReply(event.attendees, response)
       if (events.has(keyOf(event))) events.set(keyOf(event), { ...event, attendees })
       else overrides.set(keyOf(event), { ...event, attendees })
     },

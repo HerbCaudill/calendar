@@ -11,6 +11,7 @@ import type {
   SnoozedTask,
   TaskSource,
 } from "./types"
+import { withReply } from "./withReply"
 
 /** Create a store that loads calendar data a week at a time and indexes it by day. */
 export function createCalendarStore(
@@ -242,7 +243,7 @@ export function createCalendarStore(
     ) =>
       edit(
         event,
-        { ...event, attendees: event.attendees?.map(a => (a.self ? { ...a, response } : a)) },
+        { ...event, attendees: withReply(event.attendees, response) },
         source.respond && (() => source.respond!(event, response)),
       ),
   }

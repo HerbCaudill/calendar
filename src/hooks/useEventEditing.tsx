@@ -3,9 +3,11 @@ import { EventEditor } from "@/components/EventEditor"
 import { Modal } from "@/components/Modal"
 import { buttonStyles } from "@/components/buttonStyles"
 import { ScopeDialog } from "@/components/ScopeDialog"
+import { changedReply } from "@/data/changedReply"
 import type { CalendarStore } from "@/data/createCalendarStore"
 import { displayModeOf } from "@/data/displayModeOf"
 import type { Calendar, CalendarEvent, EventDraft, RecurrenceScope, Reminder } from "@/data/types"
+import { withReply } from "@/data/withReply"
 import { atHour, type DayKey } from "@/lib/dates"
 import { useMemo, useState } from "react"
 import type { Settings } from "./useSettings"
@@ -33,8 +35,9 @@ export function useEventEditing(
   /** Save changes, first asking which occurrences when the event repeats. */
   const change = (event: CalendarEvent, changes: Partial<EventDraft>) => {
     if (!Object.keys(changes).length) return
-    if (event.recurringEventId) setDialog({ kind: "scope", action: "change", event, changes })
-    else void store.updateEvent(event, changes, "this")
+    if (!event.recurringEventId) return void store.updateEvent(event, changes, "this")
+    const reply = changedReply(event.attendees, changes.attendees)
+    setDialog({ kind: "scope", action: reply ? "reply" : "change", event, changes })
   }
 
   /** Fetch the recurring rule and other edit metadata without blocking the dialog. */
@@ -64,12 +67,17 @@ export function useEventEditing(
 
   const editing: Editing = {
     canEdit: event => writable.some(c => c.id === event.calendarId),
+    // Google marks the owner of each calendar copy as "self", even on someone else's calendar.
+    canRespond: event => writable.some(c => c.id === event.calendarId && c.kind === "mine"),
     create: initial =>
       setDialog({ kind: "editor", initial: { ...defaultTimes(defaultDay, now), ...initial } }),
     edit: openEditor,
     move: change,
     remove: event => setDialog({ kind: "scope", action: "delete", event }),
-    respond: (event, response) => void store.respond(event, response),
+    respond: (event, response) => {
+      if (event.recurringEventId) change(event, { attendees: withReply(event.attendees, response) })
+      else void store.respond(event, response)
+    },
   }
 
   const confirmScope = (current: ScopeDialogState, scope: RecurrenceScope) => {
@@ -101,8 +109,9 @@ export function useEventEditing(
         recurring={Boolean(dialog.event.recurringEventId)}
         allowThis={!dialog.changes?.recurrence}
         allowFollowing={
-          !dialog.event.seriesStart ||
-          (dialog.event.originalStart ?? dialog.event.start) > dialog.event.seriesStart
+          dialog.action !== "reply" &&
+          (!dialog.event.seriesStart ||
+            (dialog.event.originalStart ?? dialog.event.start) > dialog.event.seriesStart)
         }
         onClose={close}
         onConfirm={scope => confirmScope(dialog, scope)}
@@ -152,7 +161,13 @@ const changedFields = (event: CalendarEvent, draft: EventDraft): Partial<EventDr
   if (!sameReminders(draft.reminders, event.reminders)) changes.reminders = draft.reminders
   const before = event.attendees ?? []
   const after = draft.attendees ?? []
-  if (before.length !== after.length || before.some((guest, index) => guest !== after[index]))
+  if (
+    before.length !== after.length ||
+    before.some(
+      (guest, index) =>
+        guest.email !== after[index].email || guest.response !== after[index].response,
+    )
+  )
     changes.attendees = after
   if ((draft.recurrence ?? []).join("\n") !== (event.recurrence ?? []).join("\n"))
     changes.recurrence = draft.recurrence ?? []
@@ -187,10 +202,10 @@ type ScopeDialogState = {
   /** Which dialog. */
   kind: "scope"
   /** What's being confirmed. */
-  action: "change" | "delete"
+  action: "change" | "reply" | "delete"
   /** The event. */
   event: CalendarEvent
-  /** The change, for "change". */
+  /** Changes to save, including any reply. */
   changes?: Partial<EventDraft>
 }
 

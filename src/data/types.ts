@@ -137,7 +137,7 @@ export type EventDraft = {
   description?: string
   /** Event-specific notifications. Undefined means the calendar's defaults apply. */
   reminders?: Reminder[]
-  /** Guest list, with the original RSVP state for guests already invited. */
+  /** Guest list, including any change to the calendar owner's reply. */
   attendees?: Attendee[]
   /** Calendar recurrence lines. An empty array removes the rule. */
   recurrence?: string[]

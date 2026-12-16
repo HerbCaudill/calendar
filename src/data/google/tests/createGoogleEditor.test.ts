@@ -263,17 +263,42 @@ describe("createGoogleEditor", () => {
     })
   })
 
-  it("replies to an invitation, keeping the other guests", async () => {
+  it("saves a reply alongside other edits without replacing the guest list", async () => {
     const { editor, api } = setup()
-    await editor.respond(review, "tentative")
+    const self = {
+      name: "Herb",
+      email: review.calendarId,
+      self: true,
+      response: "needsAction",
+    } as const
+    const invite = { ...review, attendees: [self, ...review.attendees!] }
+    await editor.updateEvent(
+      invite,
+      {
+        reminders: [],
+        attendees: [{ ...self, response: "accepted" }, ...review.attendees!],
+      },
+      "this",
+    )
     expect(api.patch).toHaveBeenCalledWith(
       "/calendars/herb%40example.com/events/review",
       {
-        attendees: [
-          { email: "herb@example.com", self: true, responseStatus: "tentative" },
-          { email: "leslie@example.com", responseStatus: "accepted" },
-          { email: "shane@example.com", responseStatus: "accepted" },
-        ],
+        reminders: { useDefault: false, overrides: [] },
+        attendeesOmitted: true,
+        attendees: [{ email: review.calendarId, responseStatus: "accepted" }],
+      },
+      { sendUpdates: "all" },
+    )
+  })
+
+  it("sends only my reply to Google without replacing the guest list", async () => {
+    const { editor, api } = setup()
+    await editor.respond(review, "declined")
+    expect(api.patch).toHaveBeenCalledWith(
+      "/calendars/herb%40example.com/events/review",
+      {
+        attendeesOmitted: true,
+        attendees: [{ email: "herb@example.com", responseStatus: "declined" }],
       },
       { sendUpdates: "all" },
     )

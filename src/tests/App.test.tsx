@@ -168,4 +168,45 @@ describe("editing", () => {
       expect(screen.getByRole("button", { name: "Maybe" })).toHaveAttribute("aria-pressed", "true"),
     )
   })
+
+  it("keeps the original reply if I change my mind before saving", async () => {
+    const fixtures = createFixtureSource()
+    const update = vi.spyOn(fixtures, "updateEvent")
+    render(<App store={createCalendarStore(fixtures)} defaultGroups={[]} />)
+    const user = userEvent.setup()
+    await user.keyboard("a")
+    await user.click(await screen.findByRole("button", { name: /1:1 with Brent/ }))
+    await user.click(screen.getByRole("button", { name: "Accept" }))
+    await user.keyboard("e")
+    const editor = within(screen.getByRole("dialog", { name: "Edit event" }))
+    await user.click(editor.getByRole("button", { name: "Decline" }))
+    await user.click(editor.getByRole("button", { name: "Accept" }))
+    await user.click(editor.getByRole("button", { name: "Save" }))
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it("can accept every occurrence of a recurring invitation", async () => {
+    const fixtures = createFixtureSource()
+    await fixtures.createEvent!({
+      calendarId: "herb",
+      title: "Check-in",
+      start: new Date(2026, 11, 2, 10),
+      end: new Date(2026, 11, 2, 11),
+      allDay: false,
+      recurrence: ["RRULE:FREQ=DAILY;COUNT=2"],
+      attendees: [{ name: "Herb", self: true, response: "needsAction" }],
+    })
+    render(<App store={createCalendarStore(fixtures)} defaultGroups={[]} />)
+    const user = userEvent.setup()
+    await user.keyboard("a")
+    const meetings = await screen.findAllByRole("button", { name: /Check-in/ })
+    await user.click(meetings[0])
+    await user.click(screen.getByRole("button", { name: "Accept" }))
+    const dialog = within(screen.getByRole("dialog", { name: "Reply to recurring invitation" }))
+    expect(dialog.getAllByRole("radio")).toHaveLength(2)
+    await user.click(dialog.getByLabelText("All events"))
+    await user.click(dialog.getByRole("button", { name: "Send reply" }))
+    await user.click(meetings[1])
+    expect(screen.getByRole("article")).toHaveTextContent("Accepted")
+  })
 })

@@ -28,7 +28,9 @@ export function ScopeDialog(
       ? recurring
         ? "Delete recurring event"
         : `Delete “${eventTitle}”?`
-      : "Change recurring event"
+      : action === "reply"
+        ? "Reply to recurring invitation"
+        : "Change recurring event"
   return (
     <Modal title={title} onClose={onClose} className="w-[340px]">
       <form onSubmit={submit} className="flex flex-col gap-4">
@@ -59,7 +61,7 @@ export function ScopeDialog(
             Cancel
           </button>
           <button autoFocus type="submit" className={buttonStyles.primary}>
-            {action === "delete" ? "Delete" : "Save"}
+            {action === "delete" ? "Delete" : action === "reply" ? "Send reply" : "Save"}
           </button>
         </div>
       </form>
@@ -75,14 +77,14 @@ const options: [RecurrenceScope, string][] = [
 
 type Props = {
   /** What's being confirmed. */
-  action: "change" | "delete"
+  action: "change" | "reply" | "delete"
   /** The event's title. */
   eventTitle: string
   /** Whether to offer the recurring choices. */
   recurring: boolean
   /** Whether the change can apply to one occurrence. */
   allowThis?: boolean
-  /** Whether the user opened an occurrence after the first. */
+  /** Whether a series split is available for this change. */
   allowFollowing?: boolean
   /** Called with the chosen scope. */
   onConfirm: (scope: RecurrenceScope) => void

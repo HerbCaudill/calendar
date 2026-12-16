@@ -1,5 +1,7 @@
 import { PERSONAL_ZOOM_URL } from "@/data/constants"
 import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
+import { withReply } from "@/data/withReply"
+import { useEditing } from "@/hooks/useEditing"
 import type { GuestLookup } from "@/hooks/useGuestSuggestions"
 import { addDays, daysBetween, fromDayKey, toDayKey } from "@/lib/dates"
 import { localTimeZone } from "@/lib/dates/localTimeZone"
@@ -12,6 +14,7 @@ import { buttonStyles } from "./buttonStyles"
 import { ConferenceLink } from "./ConferenceLink"
 import { eventFieldClass as field } from "./constants"
 import { GuestPanel } from "./GuestPanel"
+import { InvitationReply } from "./InvitationReply"
 import { Modal } from "./Modal"
 import { ReminderFields } from "./ReminderFields"
 import { reminderRows } from "./reminderRows"
@@ -24,6 +27,7 @@ export function EventEditor(
   /** Component props. */
   { event, initial, calendars, store, onSave, onClose }: Props,
 ) {
+  const editing = useEditing()
   const original = event ?? initial
   const allDayAtStart = original.allDay ?? false
   const startZone = original.startTimeZone ?? localTimeZone()
@@ -146,6 +150,12 @@ export function EventEditor(
           onChange={e => set("title", e.target.value)}
           className={cn(field, "text-[15px] font-medium")}
         />
+        {event && editing.canRespond(event) && (
+          <InvitationReply
+            attendees={form.attendees}
+            onReply={response => set("attendees", withReply(form.attendees, response))}
+          />
+        )}
         <div className="flex flex-col gap-3 sm:max-w-[480px]">
           <div className="grid grid-cols-2 gap-3">
             <div className="flex min-w-0 flex-col gap-2">

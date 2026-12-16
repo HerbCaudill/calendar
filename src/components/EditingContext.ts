@@ -4,6 +4,7 @@ import { createContext } from "react"
 /** Editing actions for views and the detail pane; the app owns the dialogs behind them. */
 export const EditingContext = createContext<Editing>({
   canEdit: () => false,
+  canRespond: () => false,
   create: () => {},
   edit: () => {},
   move: () => {},
@@ -23,6 +24,8 @@ export type Editing = {
   move: (event: CalendarEvent, changes: Pick<EventDraft, "start" | "end">) => void
   /** Delete an event after confirming. */
   remove: (event: CalendarEvent) => void
+  /** Whether this copy is on one of Herb's writable calendars. */
+  canRespond: (event: CalendarEvent) => boolean
   /** Reply to an invitation. */
   respond: (event: CalendarEvent, response: Rsvp) => void
 }

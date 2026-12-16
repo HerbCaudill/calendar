@@ -18,7 +18,7 @@ test("fills an outlined invitation as soon as I accept", async ({ page }) => {
   const color = await confirmed.evaluate(element => getComputedStyle(element).backgroundColor)
   await expect(invite).toHaveCSS("border-color", color)
   await invite.tap()
-  await page.getByRole("group", { name: "Reply" }).getByRole("button", { name: "Yes" }).tap()
+  await page.getByRole("group", { name: "Reply" }).getByRole("button", { name: "Accept" }).tap()
   await expect(invite).toHaveCSS("background-color", color)
 })
 

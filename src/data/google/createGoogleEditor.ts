@@ -1,4 +1,5 @@
 import { toDayKey } from "@/lib/dates"
+import { changedReply } from "../changedReply"
 import { PERSONAL_ZOOM_URL } from "../constants"
 import { recurrence } from "../recurrence"
 import { retimeSeries } from "../retimeSeries"
@@ -128,9 +129,7 @@ export function createGoogleEditor(
     ) {
       const occurrencePath = path(event.calendarId, event.id)
       const attendeeChanges = (current: GoogleEvent) =>
-        changes.attendees && {
-          attendees: updateAttendees(current, event.attendees, changes.attendees),
-        }
+        changes.attendees && updateAttendees(current, event.attendees, changes.attendees)
       const patchOccurrence = async (target: CalendarEvent) => {
         const body = fields(changes, target)
         if (changes.attendees)
@@ -225,12 +224,21 @@ export function createGoogleEditor(
       response: Rsvp,
     ) {
       const current = await api.get<GoogleEvent>(path(event.calendarId, event.id))
-      const attendees = (current.attendees ?? []).map(guest =>
-        guest.self ? { ...guest, responseStatus: response } : guest,
-      )
-      await api.patch(path(event.calendarId, event.id), { attendees }, NOTIFY)
+      await api.patch(path(event.calendarId, event.id), replyFields(current, response), NOTIFY)
     },
   }
+}
+
+/** Tell Google to update just the invitee's reply, even when the guest list is hidden. */
+function replyFields(
+  /** Latest copy on the invitee's calendar. */
+  current: GoogleEvent,
+  /** The selected answer. */
+  responseStatus: Rsvp,
+) {
+  const self = current.attendees?.find(guest => guest.self && !guest.organizer)
+  if (!self?.email) throw new Error("You can no longer reply to this invitation.")
+  return { attendeesOmitted: true, attendees: [{ email: self.email, responseStatus }] }
 }
 
 /** Escape Markdown for Google's HTML description field without losing the source. */
@@ -262,9 +270,14 @@ function updateAttendees(
   before: Attendee[] = [],
   /** The guest list when the editor saved. */
   after: Attendee[],
-): GoogleAttendee[] {
+) {
+  const response = changedReply(before, after)
+  const reply = response && replyFields(current, response)
   const original = new Set(before.map(guest => guest.email?.toLowerCase()))
   const retained = new Set(after.map(guest => guest.email?.toLowerCase()))
+  if (original.size === retained.size && [...original].every(address => retained.has(address)))
+    return reply
+
   const currentGuests = current.attendees ?? []
   const currentAddresses = new Set(currentGuests.map(guest => guest.email?.toLowerCase()))
   const additions = after.flatMap(({ email, name }) =>
@@ -272,13 +285,18 @@ function updateAttendees(
       ? [newAttendee(email, name)]
       : [],
   )
-  return [
-    ...currentGuests.filter(({ email, organizer, self }) => {
-      const address = email?.toLowerCase()
-      return organizer || self || !address || !original.has(address) || retained.has(address)
-    }),
-    ...additions,
-  ]
+  const guests = currentGuests.filter(({ email, organizer, self }) => {
+    const address = email?.toLowerCase()
+    return organizer || self || !address || !original.has(address) || retained.has(address)
+  })
+  return {
+    attendees: [
+      ...guests.map(guest =>
+        guest.self && reply ? { ...guest, responseStatus: response } : guest,
+      ),
+      ...additions,
+    ],
+  }
 }
 
 /** Add a guest without setting an RSVP on their behalf. */

@@ -776,3 +776,32 @@ test("ranks frequent guests above matching address book contacts", async ({ page
     /Leslie Adams.*leslie.adams@example.com/,
   ])
 })
+
+test("accepts an invitation with the keyboard and lets me change my reply", async ({ page }) => {
+  await open(page)
+  const invite = page.getByRole("button", { name: /^1:1 with Brent,/ })
+  await invite.press("Enter")
+  const reply = page.getByRole("group", { name: "Reply" })
+  await reply.getByRole("button", { name: "Accept" }).press("Enter")
+  await expect(reply.getByRole("button", { name: "Accept", pressed: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await invite.click()
+  await expect(page.getByRole("article")).toContainText("Accepted")
+  await reply.getByRole("button", { name: "Decline" }).click()
+  await expect(invite).toBeHidden()
+})
+
+test("the event editor sends a reply only when I save", async ({ page }) => {
+  await open(page)
+  const invite = page.getByRole("button", { name: /^1:1 with Brent,/ })
+  await invite.dblclick()
+  const editor = page.getByRole("dialog", { name: "Edit event" })
+  await editor.getByRole("button", { name: "Decline" }).click()
+  await editor.getByRole("button", { name: "Cancel" }).click()
+  await invite.dblclick()
+  await expect(editor.getByRole("button", { name: "Decline", pressed: false })).toBeVisible()
+  await editor.getByRole("button", { name: "Accept" }).click()
+  await editor.getByRole("button", { name: "Save" }).click()
+  await invite.click()
+  await expect(page.getByRole("button", { name: "Accept", pressed: true })).toBeVisible()
+})
