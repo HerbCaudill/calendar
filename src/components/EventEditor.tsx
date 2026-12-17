@@ -2,6 +2,7 @@ import { PERSONAL_ZOOM_URL } from "@/data/constants"
 import type { Calendar, CalendarEvent, EventDraft } from "@/data/types"
 import { withReply } from "@/data/withReply"
 import { useEditing } from "@/hooks/useEditing"
+import { useLeaveGuard } from "@/hooks/useLeaveGuard"
 import type { GuestLookup } from "@/hooks/useGuestSuggestions"
 import { addDays, daysBetween, fromDayKey, toDayKey } from "@/lib/dates"
 import { localTimeZone } from "@/lib/dates/localTimeZone"
@@ -37,7 +38,7 @@ export function EventEditor(
     start: fieldsFor(original.start, startZone, allDayAtStart, false),
     end: fieldsFor(original.end, endZone, allDayAtStart, true),
   }
-  const [form, setForm] = useState(() => ({
+  const [unchanged] = useState(() => ({
     title: original.title ?? "",
     calendarId: original.calendarId ?? defaultCalendarId ?? "",
     allDay: allDayAtStart,
@@ -54,6 +55,8 @@ export function EventEditor(
     location: original.location ?? "",
     description: original.description ?? "",
   }))
+  const [form, setForm] = useState(unchanged)
+  useLeaveGuard(JSON.stringify(form) !== JSON.stringify(unchanged))
   const [error, setError] = useState("")
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm(previous => ({ ...previous, [key]: value }))

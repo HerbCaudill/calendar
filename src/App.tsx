@@ -16,6 +16,7 @@ import { useEventEditing } from "@/hooks/useEventEditing"
 import type { ScrollTarget } from "@/hooks/useEndlessScroll"
 import { useGoogleSession, type Google } from "@/hooks/useGoogleSession"
 import { useHotkeys } from "@/hooks/useHotkeys"
+import { useLeaveGuard } from "@/hooks/useLeaveGuard"
 import { useNow } from "@/hooks/useNow"
 import { useSettings, type PhoneView } from "@/hooks/useSettings"
 import { usePhoneLayout } from "@/hooks/usePhoneLayout"
@@ -31,6 +32,7 @@ export function App(
   const now = useNow()
   const today = toDayKey(now)
   const data = useCalendarData(store)
+  useLeaveGuard(data.saving)
   const { settings, update, setMode } = useSettings(defaultGroups)
   const phone = usePhoneLayout()
   const view = phone ? settings.phoneView : settings.view

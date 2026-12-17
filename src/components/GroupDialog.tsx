@@ -1,4 +1,5 @@
 import type { Calendar, Group } from "@/data/types"
+import { useLeaveGuard } from "@/hooks/useLeaveGuard"
 import { cn } from "@/lib/utils"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 
@@ -11,6 +12,13 @@ export function GroupDialog(
   const [name, setName] = useState(group?.name ?? "")
   const [color, setColor] = useState(group?.color ?? COLORS[0].value)
   const [members, setMembers] = useState(new Set(group?.calendarIds ?? []))
+  const startMembers = group?.calendarIds ?? []
+  useLeaveGuard(
+    name !== (group?.name ?? "") ||
+      color !== (group?.color ?? COLORS[0].value) ||
+      members.size !== startMembers.length ||
+      startMembers.some(id => !members.has(id)),
+  )
 
   useEffect(() => {
     const dialog = ref.current

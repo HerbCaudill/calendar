@@ -47,6 +47,7 @@ const data: CalendarData = {
   tasksByDay: new Map([
     [DAY, [{ id: "t1", title: "Renew car insurance", day: DAY, movable: true }]],
   ]),
+  saving: false,
 }
 
 describe("selectDay", () => {

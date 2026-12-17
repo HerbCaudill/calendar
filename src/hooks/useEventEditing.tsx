@@ -10,6 +10,7 @@ import type { Calendar, CalendarEvent, EventDraft, RecurrenceScope, Reminder } f
 import { withReply } from "@/data/withReply"
 import { atHour, type DayKey } from "@/lib/dates"
 import { useMemo, useState } from "react"
+import { useLeaveGuard } from "./useLeaveGuard"
 import type { Settings } from "./useSettings"
 
 /** Own the event editor and confirmation dialogs, and turn their results into store edits. */
@@ -31,6 +32,8 @@ export function useEventEditing(
     calendar => calendarPins[calendar.id] !== false && displayModeOf(modes, calendar) !== "hidden",
   )
   const close = () => setDialog(null)
+  // A change that waits on which occurrences it applies to is not saved yet.
+  useLeaveGuard(dialog?.kind === "scope" && dialog.action !== "delete")
 
   /** Save changes, first asking which occurrences when the event repeats. */
   const change = (event: CalendarEvent, changes: Partial<EventDraft>) => {

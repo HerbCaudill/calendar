@@ -210,3 +210,85 @@ describe("editing", () => {
     expect(screen.getByRole("article")).toHaveTextContent("Accepted")
   })
 })
+
+describe("leaving with unsaved work", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 40))
+    localStorage.clear()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  /** Whether a reload, such as an app update, may go ahead now. */
+  const leaveAllowed = () => {
+    const leaving = new Event("beforeunload", { cancelable: true })
+    window.dispatchEvent(leaving)
+    return !leaving.defaultPrevented
+  }
+
+  it("holds while the event editor has changes", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.keyboard("a")
+    await screen.findByRole("button", { name: /Dentist/ })
+    await user.keyboard("c")
+    const dialog = screen.getByRole("dialog", { name: "New event" })
+    expect(leaveAllowed()).toBe(true)
+    await user.type(within(dialog).getByLabelText("Title"), "Plan a picnic")
+    expect(leaveAllowed()).toBe(false)
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
+    expect(leaveAllowed()).toBe(true)
+  })
+
+  it("holds while a group has changes", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.click(await screen.findByRole("button", { name: "New group" }))
+    const dialog = screen.getByRole("dialog", { name: "New group" })
+    expect(leaveAllowed()).toBe(true)
+    await user.type(within(dialog).getByLabelText("Name"), "Board")
+    expect(leaveAllowed()).toBe(false)
+  })
+
+  it("holds while asking which occurrences a change applies to", async () => {
+    const fixtures = createFixtureSource()
+    await fixtures.createEvent!({
+      calendarId: "herb",
+      title: "Check-in",
+      start: new Date(2026, 11, 2, 10),
+      end: new Date(2026, 11, 2, 11),
+      allDay: false,
+      recurrence: ["RRULE:FREQ=DAILY;COUNT=2"],
+      attendees: [{ name: "Herb", self: true, response: "needsAction" }],
+    })
+    render(<App store={createCalendarStore(fixtures)} defaultGroups={[]} />)
+    const user = userEvent.setup()
+    await user.keyboard("a")
+    const meetings = await screen.findAllByRole("button", { name: /Check-in/ })
+    await user.click(meetings[0])
+    await user.click(screen.getByRole("button", { name: "Accept" }))
+    screen.getByRole("dialog", { name: "Reply to recurring invitation" })
+    expect(leaveAllowed()).toBe(false)
+  })
+
+  it("holds until a change has saved", async () => {
+    const fixtures = createFixtureSource()
+    let finish = () => {}
+    const saved = new Promise<void>(resolve => (finish = resolve))
+    const create = fixtures.createEvent!.bind(fixtures)
+    vi.spyOn(fixtures, "createEvent").mockImplementation(async draft => {
+      await saved
+      return create(draft)
+    })
+    render(<App store={createCalendarStore(fixtures)} defaultGroups={[]} />)
+    const user = userEvent.setup()
+    await user.keyboard("a")
+    await user.keyboard("c")
+    const dialog = screen.getByRole("dialog", { name: "New event" })
+    await user.type(within(dialog).getByLabelText("Title"), "Plan a picnic{Enter}")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(leaveAllowed()).toBe(false)
+    finish()
+    await vi.waitFor(() => expect(leaveAllowed()).toBe(true))
+  })
+})

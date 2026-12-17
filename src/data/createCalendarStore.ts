@@ -25,6 +25,7 @@ export function createCalendarStore(
     eventsByDay: new Map(),
     busyByDay: new Map(),
     tasksByDay: new Map(),
+    saving: false,
   }
   const listeners = new Set<() => void>()
   const requested = new Set<DayKey>()
@@ -33,6 +34,17 @@ export function createCalendarStore(
   const update = (next: Partial<CalendarData>) => {
     data = { ...data, ...next }
     for (const listener of listeners) listener()
+  }
+
+  let saves = 0
+  /** Run a write, reporting that something is saving until every write has finished. */
+  const saving = async <T>(write: () => Promise<T>) => {
+    if (saves++ === 0) update({ saving: true })
+    try {
+      return await write()
+    } finally {
+      if (--saves === 0) update({ saving: false })
+    }
   }
 
   const loadCalendars = () =>
@@ -96,7 +108,7 @@ export function createCalendarStore(
     update({ eventsByDay: replaceEvent(previous, before, after) })
     try {
       if (!save) throw new Error("This calendar can't be edited here")
-      await save()
+      await saving(save)
       await reload()
     } catch (error) {
       update({
@@ -160,7 +172,7 @@ export function createCalendarStore(
       saveCalendarColor &&
       (async (id: string, color: string) => {
         await loadCalendars()
-        const saved = await saveCalendarColor(id, color)
+        const saved = await saving(() => saveCalendarColor(id, color))
         update({
           calendars: data.calendars.map(calendar =>
             calendar.id === id ? { ...calendar, color: saved } : calendar,
@@ -225,7 +237,7 @@ export function createCalendarStore(
       update({ tasksByDay: next })
       try {
         if (!taskSource?.snoozeTask) throw new Error("Tasks can't be re-snoozed here")
-        await taskSource.snoozeTask(task, day)
+        await saving(() => taskSource.snoozeTask!(task, day))
       } catch (error) {
         update({
           tasksByDay: previous,
