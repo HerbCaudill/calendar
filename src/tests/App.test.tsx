@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { App } from "@/App"
+import { updateHolds } from "@/components/updateHolds"
 import { createCalendarStore } from "@/data/createCalendarStore"
 import { createFixtureSource } from "@/data/fixtures/createFixtureSource"
 import { fixtureData } from "@/data/fixtures/fixtureData"
@@ -238,6 +239,21 @@ describe("leaving with unsaved work", () => {
     expect(leaveAllowed()).toBe(false)
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
     expect(leaveAllowed()).toBe(true)
+  })
+
+  it("holds updates, without asking before leaving, while a guest is half typed", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await user.keyboard("a")
+    await screen.findByRole("button", { name: /Dentist/ })
+    await user.keyboard("c")
+    const dialog = screen.getByRole("dialog", { name: "New event" })
+    const guest = within(dialog).getByPlaceholderText("Name or email")
+    await user.type(guest, "Bre")
+    expect(updateHolds.size).toBe(1)
+    expect(leaveAllowed()).toBe(true)
+    await user.clear(guest)
+    expect(updateHolds.size).toBe(0)
   })
 
   it("holds while a group has changes", async () => {

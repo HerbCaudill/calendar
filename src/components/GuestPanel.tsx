@@ -4,6 +4,7 @@ import { Combobox } from "@base-ui/react/combobox"
 import { IconCheck, IconClock, IconMinus, IconQuestionMark, IconX } from "@tabler/icons-react"
 import { useId, useRef, useState } from "react"
 import { eventFieldClass } from "./constants"
+import { useHoldUpdates } from "./useHoldUpdates"
 
 /** Select guests by name or address and show their replies in the event editor. */
 export function GuestPanel(
@@ -14,6 +15,8 @@ export function GuestPanel(
   const panel = useRef<HTMLElement>(null)
   const inputId = useId()
   const query = input.trim()
+  // A half-typed guest is not worth a prompt when closing the tab, but an update must not erase it.
+  useHoldUpdates(query !== "", "Finish adding the guest, then try again.")
   const { suggestions, pending, notice, prepare } = useGuestSuggestions(store, query, attendees)
 
   /** Add a new guest to the draft and clear the search. */
